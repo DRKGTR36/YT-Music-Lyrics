@@ -23,11 +23,30 @@ You spotted something, you fixed something, or you just want to help? Pull reque
 node --check content.js
 node --check background.js
 node --check tests/layout-check.js
+node --check tests/firefox-check.js
 node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
 node tests/layout-check.js
+node tests/firefox-check.js
 ```
 
-The last one opens a headless Chrome, loads the real extension code, and checks that no lyric line gets cut off and that the highlighted line lands exactly in the middle. It needs Chrome or Chromium installed; if it cannot find one it says `SKIP` and passes anyway.
+The last two open a real browser, load the actual extension code, and check that the lyric panel shows up and behaves. The first one uses Chrome, the second Firefox - both over their own debugging protocols, so a change that works in one and breaks the other gets caught here.
+
+They need Chrome and Firefox installed. Without a browser they print `SKIP` and pass anyway.
+
+## Two browsers, one manifest
+
+The extension runs in Chrome and in Firefox from the same folder. The manifest declares the background script twice:
+
+```json
+"background": {
+  "service_worker": "background.js",
+  "scripts": ["background.js"]
+}
+```
+
+Chrome reads `service_worker` and ignores `scripts`. Firefox has no service worker in Manifest V3, so it reads `scripts` and ignores the other. Both keys are needed - removing either one breaks that browser.
+
+If you touch `manifest.json`, check both browsers still load it.
 
 ## Style
 

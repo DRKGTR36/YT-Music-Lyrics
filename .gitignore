@@ -6,6 +6,7 @@ CLAUDE.md
 # Dependencies and build output
 node_modules/
 *.zip
+dist/
 
 # Screenshots produced by the local test runs
 tests/shots/

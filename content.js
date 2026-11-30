@@ -4,7 +4,7 @@
   const isEnabled = true;
   const MAX_VISIBLE_LINES = 7;
   const LRCLIB_ENDPOINT = "https://lrclib.net/api/search";
-  const FETCH_RETRY_COOLDOWN_MS = 20000;
+  const FETCH_RETRY_COOLDOWN_MS = 8000;
 
   let activeTrackKey = "";
   let renderedTrackKey = "";
@@ -200,6 +200,14 @@
     return lines.sort((a, b) => a.time - b.time);
   }
 
+  // YouTube Music reports a placeholder duration while the stream metadata
+  // loads - 6 seconds, then 15, before the real length shows up. Picking
+  // lyrics against that placeholder rejects every synced entry, so the plain
+  // fallback would win and stay cached.
+  function isPlaceholderDuration(duration) {
+    return !duration || !isFinite(duration) || duration <= 20;
+  }
+
   function pickBestSyncedCandidate(candidates, targetDuration) {
     const withSynced = candidates
       .map((item) => ({
@@ -210,7 +218,7 @@
 
     if (withSynced.length === 0) return null;
 
-    if (!targetDuration || !isFinite(targetDuration) || targetDuration <= 10) {
+    if (isPlaceholderDuration(targetDuration)) {
       return withSynced[0];
     }
 
@@ -221,19 +229,20 @@
     });
 
     const best = withSynced[0];
-    if (typeof best.duration === "number" && Math.abs(best.duration - targetDuration) > 30) {
-      return null;
-    }
-
     if (typeof best.duration === "number") {
-      const introShift = targetDuration - best.duration;
-      // Only shift for a small lead-in. A large positive gap means the video
-      // holds more than one song (mashup/medley): the lyrics cover only the
-      // first track, so shifting would push them past the end of the audio.
-      if (introShift >= 3 && introShift <= 20) {
+      const gap = targetDuration - best.duration;
+      // A large positive gap means the video holds more than one song
+      // (mashup/medley): the lyrics cover only the first track, so they would
+      // not match the second half. A large negative gap means a different
+      // edit of the song, which is still the right lyrics.
+      if (gap > 30) {
+        return null;
+      }
+      // Only shift for a small lead-in.
+      if (gap >= 3 && gap <= 20) {
         best.parsed = best.parsed.map((line) => ({
           ...line,
-          time: line.time + introShift
+          time: line.time + gap
         }));
       }
     }
@@ -409,10 +418,20 @@
     // A cached entry that was fetched without a duration may be the wrong
     // length, so it is looked up again once the real duration is known.
     const needsDurationRefetch =
-      cached && !cached.durationUsed && durationSec > 10;
+      cached && !cached.durationUsed && !isPlaceholderDuration(durationSec);
+    // The plain fallback was picked because the synced entry did not fit the
+    // duration that was known at the time. Now that the real length is known,
+    // the lookup is repeated.
+    const needsPlainUpgrade =
+      cached &&
+      cached.source !== "LRCLIB (Synced)" &&
+      cached.hasSynced === true &&
+      !isPlaceholderDuration(durationSec) &&
+      cached.durationUsed !== durationSec;
     if (
       cached &&
       !needsDurationRefetch &&
+      !needsPlainUpgrade &&
       !(cached.retryable && Date.now() - cached.at > FETCH_RETRY_COOLDOWN_MS)
     ) {
       return cached;
@@ -438,6 +457,13 @@
           ? "LRCLIB (Plain)"
           : "None";
 
+      // LRCLIB has a synced entry for this track, but its length did not match
+      // the duration that was known at the time. The lookup is repeated once
+      // the real duration shows up, so the plain fallback is not final.
+      const syncedAvailable = candidates.some(
+        (c) => c.syncedLyrics && parseLRC(c.syncedLyrics).length >= 2
+      );
+
       if (!bestSynced && plainLines.filter(Boolean).length < 2) {
         const domLines = extractNativeDomLyrics(shelf);
         const nativeText = domLines.filter(Boolean).join("\n");
@@ -455,8 +481,14 @@
         source,
         credits: extractCreditsFromCandidate(chosenMeta),
         at: Date.now(),
-        durationUsed: durationSec > 10 ? durationSec : 0,
-        retryable: source === "None"
+        // A placeholder duration is stored as zero, so the lookup is repeated
+        // once the real length is known.
+        durationUsed:
+          durationSec > 10 && !isPlaceholderDuration(durationSec) ? durationSec : 0,
+        // A track that only has plain lyrics is not worth fetching again. One
+        // with a synced entry that did not fit yet is.
+        retryable: source === "None" || (syncedAvailable && !bestSynced),
+        hasSynced: syncedAvailable
       };
 
       if (syncedLyricsCache.size >= 50) {
@@ -481,7 +513,8 @@
         source: usable ? "YTM Fallback (Estimated)" : "None",
         credits: { artist: "", album: "" },
         at: Date.now(),
-        durationUsed: durationSec > 10 ? durationSec : 0,
+        durationUsed:
+          durationSec > 10 && !isPlaceholderDuration(durationSec) ? durationSec : 0,
         retryable: true
       };
       syncedLyricsCache.set(key, fallbackResult);
@@ -588,8 +621,11 @@
     const content = lines.filter(Boolean);
     if (!content.length) return [];
 
-    const totalDuration =
-      durationSec && isFinite(durationSec) && durationSec > 10 ? durationSec : content.length * 4;
+    // A placeholder duration would spread the lines over a fraction of the
+    // song, so it is ignored.
+    const totalDuration = isPlaceholderDuration(durationSec)
+      ? content.length * 4
+      : durationSec;
     const startBuffer = Math.min(3, totalDuration * 0.02);
     const verseGapSec = 2.2;
     const gapCount = lines.filter((l) => !l).length;
@@ -1329,7 +1365,9 @@
     // The duration is only known once the stream is loaded. Waiting forever for
     // it would leave the panel stuck on "Memuat lirik...", so the first fetch
     // goes out without it and is repeated once a real duration shows up.
-    const durationReady = duration > 10;
+    // YouTube Music reports a placeholder length first (6s, then 15s), which
+    // is not a usable length either.
+    const durationReady = !isPlaceholderDuration(duration);
     if (!durationReady) {
       if (pendingDurationKey !== key) {
         pendingDurationKey = key;
@@ -1346,8 +1384,18 @@
     const durationMismatch =
       cached &&
       durationReady &&
-      cached.durationUsed > 0 &&
-      Math.abs(cached.durationUsed - duration) > 5;
+      (cached.durationUsed === 0 ||
+        Math.abs(cached.durationUsed - duration) > 5);
+
+    // The plain fallback was picked because the synced entry did not fit the
+    // duration that was known at the time, or LRCLIB was unreachable. Now
+    // that the real length is known, the synced entry can be found.
+    const plainUpgrade =
+      cached &&
+      durationReady &&
+      cached.source !== "LRCLIB (Synced)" &&
+      cached.hasSynced === true &&
+      cached.durationUsed !== duration;
 
     // YouTube Music renders the lyrics of the new track some time after the
     // track changed, so the native lyrics are re-read while waiting.
@@ -1364,7 +1412,7 @@
     }
 
     if (
-      (!cached || cacheExpired || durationMismatch) &&
+      (!cached || cacheExpired || durationMismatch || plainUpgrade) &&
       fetchInFlightKey !== key &&
       (durationReady || durationWaitOver)
     ) {

@@ -1,0 +1,54 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    name: Build and publish the release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the extension
+        run: |
+          node --check content.js
+          node --check background.js
+          node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
+
+      - name: Check the lyric panel layout
+        run: node tests/layout-check.js
+
+      - name: Build the zip
+        run: |
+          mkdir -p dist
+          zip -j dist/ytm-dual-column-lyrics.zip \
+            manifest.json background.js content.js styles.css README.md LICENSE
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${{ github.repository }}/releases/generate-notes" \
+            -f tag_name="${{ github.ref_name }}" \
+            -f target_commitish="${{ github.sha }}" \
+            --jq .body > notes.md
+          {
+            echo "Unzip it, then load the folder:"
+            echo
+            echo "- Chrome, Edge, Brave, Opera: open \`chrome://extensions\`, turn on **Developer mode**, hit **Load unpacked**, pick the folder."
+            echo "- Firefox: open \`about:debugging#/runtime/this-firefox\`, hit **Load Temporary Add-on**, pick \`manifest.json\`."
+            echo
+            echo "Then open <https://music.youtube.com> and play something."
+            echo
+            cat notes.md
+          } > release-notes.md
+          gh release create "${{ github.ref_name }}" \
+            dist/ytm-dual-column-lyrics.zip \
+            --title "YTM Dual Column Lyrics ${{ github.ref_name }}" \
+            --notes-file release-notes.md

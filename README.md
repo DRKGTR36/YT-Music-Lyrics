@@ -5,6 +5,7 @@ YouTube Music shows you a lyrics tab. Half the time it is static text that never
 This extension fixes that. It pulls synced lyrics from [LRCLIB](https://lrclib.net), lines them up with the audio, and puts the one you are singing along with right in the middle of the panel where your eyes already are. For music videos it also throws a clean fullscreen subtitle overlay on top.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/DRKGTR36/YT-Music-Lyrics?label=download)](https://github.com/DRKGTR36/YT-Music-Lyrics/releases/latest)
 
 ## What you get
 
@@ -22,21 +23,32 @@ This extension fixes that. It pulls synced lyrics from [LRCLIB](https://lrclib.n
 
 ## Install it
 
-### From source
+### Chrome, Edge, Brave, Opera
 
-1. Clone this repository.
-2. Open `chrome://extensions`.
-3. Turn on **Developer mode** (top right).
-4. **Load unpacked**, pick this folder.
-5. Go to <https://music.youtube.com> and play something.
+1. Download the `.zip` from the [latest release](https://github.com/DRKGTR36/YT-Music-Lyrics/releases/latest).
+2. Unzip it somewhere you will keep it.
+3. Open `chrome://extensions`.
+4. Turn on **Developer mode** (top right).
+5. **Load unpacked**, pick the folder you unzipped.
+6. Go to <https://music.youtube.com> and play something.
+
+The zip holds `manifest.json`, `background.js`, `content.js` and `styles.css`. Nothing else is needed at runtime.
 
 ### Firefox
 
-`manifest.json` is set up for Chromium. For Firefox, load `manifest.firefox.json` instead - it declares the background script the way Firefox wants it for MV3.
+Firefox runs Manifest V3 without service workers, so it needs the background script declared the Firefox way. The manifest already does both, so the same folder works.
+
+1. Download the `.zip` from the [latest release](https://github.com/DRKGTR36/YT-Music-Lyrics/releases/latest).
+2. Unzip it.
+3. Open `about:debugging#/runtime/this-firefox`.
+4. **Load Temporary Add-on** and pick `manifest.json` in the folder you unzipped.
+5. Go to <https://music.youtube.com> and play something.
+
+> The temporary add-on goes away when Firefox closes. For a permanent install you need a signed `.xpi` - that is a Mozilla requirement, not a limitation of this extension. Build the `.xpi` by zipping the same four files and signing it through [addons.mozilla.org](https://addons.mozilla.org).
 
 ### Chrome Web Store
 
-Not up yet. Watch the releases for a `.zip` you can drag straight into `chrome://extensions`.
+Not up yet. The release zip works right now if you do not want to wait.
 
 ## How to use it
 
@@ -55,13 +67,13 @@ Plain JavaScript. No build step, no dependencies, no framework.
 
 ```text
 YT-Music-Lyrics/
-├── manifest.json         # Chromium manifest (MV3)
-├── manifest.firefox.json # Same thing, Firefox flavour
+├── manifest.json         # Works in Chrome and Firefox
 ├── background.js         # Background worker: asks LRCLIB for lyrics
 ├── content.js            # The extension: parsing, syncing, panel, fullscreen
 ├── styles.css            # Panel, overlay, transitions
 └── tests/
-    └── layout-check.js   # Checks the panel renders the way it should
+    ├── layout-check.js   # Checks the panel renders the way it should
+    └── firefox-check.js  # Installs into Firefox and checks it works
 ```
 
 Load the folder unpacked and hit reload in `chrome://extensions` after every change.
@@ -72,15 +84,32 @@ Load the folder unpacked and hit reload in `chrome://extensions` after every cha
 node --check content.js
 node --check background.js
 node --check tests/layout-check.js
+node --check tests/firefox-check.js
 node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
 node tests/layout-check.js
+node tests/firefox-check.js
 ```
 
-The last one spins up a headless Chrome, loads the actual extension code into a fake YouTube Music page, and checks that no lyric line gets clipped and that the highlighted line sits dead centre. It writes a screenshot into a temporary folder that disappears with the session, so nothing ends up in the repository.
+`tests/layout-check.js` spins up a headless Chrome, loads the actual extension code into a fake YouTube Music page, and checks that no lyric line gets clipped and that the highlighted line sits dead centre.
 
-If it cannot find Chrome or Chromium it prints `SKIP` and passes anyway.
+`tests/firefox-check.js` does the same in Firefox, over the WebDriver BiDi protocol. It installs the extension the way Firefox wants it and opens YouTube Music for real.
 
-CI runs the same checks on every pull request.
+Both need a browser installed. They print `SKIP` and pass when they cannot find one, so a machine without Firefox does not break the build. Set `CHROME_PATH` or `FIREFOX_PATH` if the browser lives somewhere unusual.
+
+Everything the tests write goes into a temporary folder that is deleted with the session. Nothing ends up in the repository.
+
+CI runs the same checks on every pull request, in Chrome and in Firefox.
+
+### Releases
+
+Push a tag and the release workflow builds the zip and publishes it:
+
+```bash
+git tag v2.3.0
+git push origin v2.3.0
+```
+
+The zip lands on the [releases page](https://github.com/DRKGTR36/YT-Music-Lyrics/releases) as `ytm-dual-column-lyrics.zip`, and the download links above point at it. The version in `manifest.json` should match the tag.
 
 ## Want to help?
 

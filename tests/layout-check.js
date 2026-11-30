@@ -83,16 +83,23 @@ ${fs.readFileSync(path.join(EXT_DIR, "styles.css"), "utf8")}
 <script>
 window.__lines = ${JSON.stringify(LINES)};
 // The extension reads the clock from the video element, so the element is
-// given a fake but usable state: a fixed duration and a settable position.
+// given a fake but usable state: a settable position and a duration that can
+// change, the way YouTube Music reports a placeholder length first.
 (function(){
-  var v=document.querySelector('#song-video video');  var pos=0;
-  Object.defineProperty(v,'duration',{get:function(){return 200;}});
+  var v=document.querySelector('#song-video video');
+  var pos=0;
+  var dur=200;
+  Object.defineProperty(v,'duration',{get:function(){return dur;}});
   Object.defineProperty(v,'currentTime',{get:function(){return pos;},set:function(x){pos=x;}});
   Object.defineProperty(v,'paused',{get:function(){return false;}});
   Object.defineProperty(v,'readyState',{get:function(){return 4;}});
   window.__seek=function(sec){
     pos=sec;
     v.dispatchEvent(new Event('timeupdate'));
+  };
+  window.__setDuration=function(sec){
+    dur=sec;
+    v.dispatchEvent(new Event('durationchange'));
   };
 })();
 </script>
@@ -101,9 +108,15 @@ window.__lines = ${JSON.stringify(LINES)};
 
 // The extension fetches the lyrics from LRCLIB. The page intercepts that call
 // and answers with the lines above, so the real rendering path is used.
+//
+// window.__candidateDuration controls the length the fake candidates report.
+// Setting it to a value far from the real duration makes the extension reject
+// the synced entry, which is what YouTube Music's placeholder duration used
+// to trigger.
 const INTERCEPT = "(()=>{" +
   "if(window.__intercepted)return 'already';" +
   "window.__intercepted=true;" +
+  "window.__candidateDuration=200;" +
   "const origFetch=window.fetch;" +
   "window.fetch=function(url,opts){" +
   "  const u=String(url);" +
@@ -114,7 +127,7 @@ const INTERCEPT = "(()=>{" +
   "      const ss=String(sec%60).padStart(2,'0');" +
   "      return '['+mm+':'+ss+'] '+t;" +
   "    }).join('\\n');" +
-  "    return Promise.resolve(new Response(JSON.stringify([{syncedLyrics:synced,plainLyrics:window.__lines.join('\\n'),trackName:'Test Track',artistName:'Test Artist',duration:200}]),{status:200,headers:{'Content-Type':'application/json'}}));" +
+  "    return Promise.resolve(new Response(JSON.stringify([{syncedLyrics:synced,plainLyrics:window.__lines.join('\\n'),trackName:'Test Track',artistName:'Test Artist',duration:window.__candidateDuration}]),{status:200,headers:{'Content-Type':'application/json'}}));" +
   "  }" +
   "  return origFetch.apply(this,arguments);" +
   "};" +
@@ -234,6 +247,20 @@ class CDP {
   if (!rendered) {
     console.log("  debug: " + JSON.stringify(await ev(CHECK)));
   }
+
+  console.log("the synced lyrics are used, not the plain fallback");
+  const source = await ev("(()=>{var m=document.getElementById('ytm-meta-source');return m?m.textContent:'';})()");
+  check("the source is the synced lyrics", /Synced/.test(source), source);
+
+  console.log("a placeholder duration does not lock in the plain fallback");
+  // YouTube Music reports a short placeholder length before the real one.
+  // The lookup has to be repeated, otherwise the plain fallback stays cached.
+  await ev("(()=>{window.__candidateDuration=15;window.__setDuration(15);return 1;})()");
+  await sleep(1500);
+  await ev("(()=>{window.__setDuration(200);return 1;})()");
+  await sleep(2500);
+  const afterUpgrade = await ev("(()=>{var m=document.getElementById('ytm-meta-source');return m?m.textContent:'';})()");
+  check("the source is the synced lyrics after the duration settles", /Synced/.test(afterUpgrade), afterUpgrade);
 
   console.log("no line is cut off, at every column width");
   for (const w of [300, 435, 700, 1200]) {

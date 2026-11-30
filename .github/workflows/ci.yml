@@ -25,9 +25,31 @@ jobs:
           node --check content.js
           node --check background.js
           node --check tests/layout-check.js
+          node --check tests/firefox-check.js
 
       - name: Validate manifest.json
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
 
       - name: Check the lyric panel layout
         run: node tests/layout-check.js
+
+  firefox:
+    name: Check the extension in Firefox
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Firefox
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y firefox
+          firefox --version
+
+      - name: Check the extension in Firefox
+        env:
+          FIREFOX_PATH: /usr/bin/firefox
+        run: node tests/firefox-check.js
