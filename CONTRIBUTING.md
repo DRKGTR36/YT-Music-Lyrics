@@ -1,50 +1,55 @@
-# Contributing to YT Music Lyrics
+# Contributing to YTM Dual Column Lyrics
 
-Thanks for helping out. This is a small Chrome extension with no build step, so contributions stay lightweight.
+You spotted something, you fixed something, or you just want to help? Pull requests are welcome. This is a small extension with no build step, so getting in is easy and your change stays small.
 
-## Getting set up
+## Get it running
 
-1. Fork and clone the repository.
-2. Open `chrome://extensions`, enable **Developer mode**, and use **Load unpacked** on the repository folder.
-3. Make your change, then reload the extension from `chrome://extensions`.
-4. Test on <https://music.youtube.com> with at least one track that has synced lyrics and one that does not.
+1. Fork it, then clone your fork.
+2. Open `chrome://extensions`, switch on **Developer mode**, and hit **Load unpacked** on the project folder.
+3. Make your change and reload the extension from `chrome://extensions`.
+4. Open <https://music.youtube.com> and play something. Try one track with synced lyrics and one without - both matter.
 
-## Workflow
+## Sending a pull request
 
-1. Create a branch from `main`: `git checkout -b feature/short-description`.
-2. Keep commits focused and write clear commit messages.
-3. Run the local checks (see below) before opening a pull request.
-4. Open a pull request describing what changed and how you verified it.
-5. Keep pull requests small. A focused change is easier to review than a large one.
+1. Branch off `main`: `git checkout -b feature/short-description`.
+2. One focused change per pull request. It is much easier to review, and it is much easier to merge.
+3. Commit messages should say what changed, not what you did.
+4. Run the checks below before you open it.
+5. In the description, tell people what changed and how you verified it. A screenshot of the panel doing the thing helps more than a paragraph.
 
-## Local checks
+## Before you push
 
 ```bash
 node --check content.js
 node --check background.js
+node --check tests/layout-check.js
 node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
+node tests/layout-check.js
 ```
 
-## Code style
+The last one opens a headless Chrome, loads the real extension code, and checks that no lyric line gets cut off and that the highlighted line lands exactly in the middle. It needs Chrome or Chromium installed; if it cannot find one it says `SKIP` and passes anyway.
 
-- Plain JavaScript, ES2020 or newer, no framework and no dependencies.
-- 2-space indentation, double quotes, semicolons.
-- Match the surrounding code style; do not reformat unrelated lines.
-- Keep DOM selectors centralized where they already are, and update the fallback selectors if YouTube Music changes its markup.
+## Style
 
-## Reporting bugs
+- Plain JavaScript, ES2020 or newer. No framework, no runtime dependencies, no build step.
+- 2-space indent, double quotes, semicolons.
+- Match the code around your change. Do not reformat lines you did not touch - it makes the diff harder to read than the change itself.
+- Keep DOM selectors together where they already live. If YouTube Music changes its markup, update the fallback selectors in the same commit.
+- Comments explain why, not what. If the code says it already, skip the comment.
 
-Open an issue with:
+## Found a bug?
+
+Open an issue and include:
 
 - Chrome version and operating system.
 - The track (title and artist) that misbehaves.
-- What you expected and what happened instead.
-- A screenshot or console log when the problem is visual.
+- What you expected, and what actually happened.
+- A screenshot or the console output, if the problem is visual.
 
-## Code of conduct
+## Reporting an issue
 
-By participating you agree to follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+Open a confidential issue or contact the repository owner directly. Complaints get looked at, promptly and fairly.
 
 ## License
 
-Contributions are licensed under the [MIT License](LICENSE).
+Contributions ship under the [MIT License](LICENSE).

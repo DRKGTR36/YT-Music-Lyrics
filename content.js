@@ -23,6 +23,17 @@
   let fsLyricsEnabled = true;
   let autoTabDoneKey = "";
   let autoTabRequestedKey = "";
+  let nativeLyricsSnapshot = { text: "", lines: [], unavailable: false };
+  let nativeTextBeforeTrackChange = "";
+  let wasPlayerFullscreen = false;
+  let pendingDurationKey = "";
+  let pendingDurationSince = 0;
+  let programmaticScrollUntil = 0;
+  let lastEyeLevelCheck = 0;
+  let eyeLevelFrame = 0;
+  let lastSpacerHeight = 0;
+  let metaAnimating = false;
+  let metaAnimationTimer = null;
 
   const PAUSE_CONFIG = {
     introMinGapSec: 7.0,
@@ -76,17 +87,31 @@
   }
 
   function getVideoEl() {
-    const videos = document.querySelectorAll("video");
-    if (!videos.length) return null;
-    for (let i = 0; i < videos.length; i++) {
-      const v = videos[i];
-      if (!v.paused && isFinite(v.duration) && v.duration > 0) return v;
+    // The song video lives in #song-video. Pre-roll ads are rendered in their
+    // own element, and picking one of those would freeze the playback clock.
+    const songVideos = Array.from(document.querySelectorAll("#song-video video"));
+    const pool = songVideos.length
+      ? songVideos
+      : Array.from(document.querySelectorAll("#movie_player video"));
+    if (!pool.length) return null;
+
+    // A playing video wins over a paused one, a loaded one over an unloaded
+    // one, and the longest one over a short clip.
+    const score = (v) => {
+      const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+      return (v.paused ? 0 : 1) * 1e9 + (v.readyState > 0 ? 1 : 0) * 1e6 + dur;
+    };
+
+    let best = null;
+    let bestScore = -1;
+    for (let i = 0; i < pool.length; i++) {
+      const s = score(pool[i]);
+      if (s > bestScore) {
+        bestScore = s;
+        best = pool[i];
+      }
     }
-    for (let i = 0; i < videos.length; i++) {
-      const v = videos[i];
-      if (isFinite(v.duration) && v.duration > 0) return v;
-    }
-    return videos[0];
+    return best;
   }
 
   function getVideoIdFromUrl() {
@@ -202,6 +227,9 @@
 
     if (typeof best.duration === "number") {
       const introShift = targetDuration - best.duration;
+      // Only shift for a small lead-in. A large positive gap means the video
+      // holds more than one song (mashup/medley): the lyrics cover only the
+      // first track, so shifting would push them past the end of the audio.
       if (introShift >= 3 && introShift <= 20) {
         best.parsed = best.parsed.map((line) => ({
           ...line,
@@ -214,11 +242,11 @@
   }
 
   function extractCreditsFromCandidate(candidate) {
-    if (!candidate || typeof candidate !== "object") return "";
-    const parts = [];
-    if (candidate.artistName) parts.push(`Artist: ${candidate.artistName}`);
-    if (candidate.albumName) parts.push(`Album: ${candidate.albumName}`);
-    return parts.join(" • ");
+    if (!candidate || typeof candidate !== "object") return { artist: "", album: "" };
+    return {
+      artist: candidate.artistName || "",
+      album: candidate.albumName || ""
+    };
   }
 
   function splitPlainLyrics(text) {
@@ -240,7 +268,12 @@
   }
 
   function extractNativeDomLyrics(scope) {
-    const root = scope || document;
+    // Without a scope the whole document would be searched, and the
+    // "#description" selector would pick up the song description instead of
+    // the lyrics. So the search is limited to the lyrics area.
+    const root =
+      scope || document.querySelector("ytmusic-player-page ytmusic-tab-renderer");
+    if (!root) return [];
     const selectors = [
       "ytmusic-lyric-renderer yt-formatted-string",
       "ytmusic-description-shelf-renderer yt-formatted-string.description",
@@ -264,6 +297,72 @@
       }
     }
     return best;
+  }
+
+  // YouTube Music keeps the previous track's description DOM alive when the new
+  // track has no lyrics, so the text alone cannot be trusted as "this track's
+  // lyrics". The "Lirik tidak tersedia" message is the only reliable signal.
+  function nativeLyricsUnavailable() {
+    const msg = document.querySelector(
+      "ytmusic-player-page ytmusic-message-renderer"
+    );
+    if (!msg) return false;
+    const text = (msg.textContent || "").trim().toLowerCase();
+    // The message has to be about the lyrics. A track that is blocked in the
+    // region says "not available" as well, but that is a different problem.
+    const mentionsLyrics =
+      text.includes("lirik") || text.includes("lyric") || text.includes("lirique");
+    const unavailable =
+      text.includes("tidak tersedia") ||
+      text.includes("not available") ||
+      text.includes("no lyrics") ||
+      text.includes("tidak ada lirik");
+    return mentionsLyrics && unavailable;
+  }
+
+  // Only the "no lyrics" placeholder is hidden; a track that is blocked in
+  // the region keeps its own message.
+  function syncNativeNoteVisibility() {
+    const msg = document.querySelector(
+      "ytmusic-player-page ytmusic-message-renderer"
+    );
+    if (!msg) {
+      document.body.classList.remove("ytm-hide-native-lyrics-note");
+      return;
+    }
+    const text = (msg.textContent || "").trim().toLowerCase();
+    const isLyricsNote =
+      (text.includes("lirik") || text.includes("lyric")) &&
+      (text.includes("tidak tersedia") ||
+        text.includes("not available") ||
+        text.includes("no lyrics"));
+    document.body.classList.toggle(
+      "ytm-hide-native-lyrics-note",
+      isLyricsNote
+    );
+  }
+
+  function readNativeLyricsState(scope) {
+    const lines = extractNativeDomLyrics(scope);
+    const text = lines.filter(Boolean).join("\n");
+    nativeLyricsSnapshot = {
+      text,
+      lines,
+      unavailable: nativeLyricsUnavailable()
+    };
+    syncNativeNoteVisibility();
+    return nativeLyricsSnapshot;
+  }
+
+  // The lyrics of the previous track are still in the DOM when the track
+  // changes, and YouTube Music only replaces them later. So the text that was
+  // there before the change is what identifies leftovers, not the text that is
+  // there when the change is noticed.
+  function isNativeLyricsStale(domText) {
+    if (!domText) return false;
+    if (nativeLyricsSnapshot.unavailable) return true;
+    if (!nativeTextBeforeTrackChange) return false;
+    return domText === nativeTextBeforeTrackChange;
   }
 
   async function fetchLrclibCandidates(cleanTitle, cleanArtist) {
@@ -307,7 +406,15 @@
 
   async function fetchSyncedLyricsForTrack(key, title, artist, durationSec, shelf) {
     const cached = syncedLyricsCache.get(key);
-    if (cached && !(cached.retryable && Date.now() - cached.at > FETCH_RETRY_COOLDOWN_MS)) {
+    // A cached entry that was fetched without a duration may be the wrong
+    // length, so it is looked up again once the real duration is known.
+    const needsDurationRefetch =
+      cached && !cached.durationUsed && durationSec > 10;
+    if (
+      cached &&
+      !needsDurationRefetch &&
+      !(cached.retryable && Date.now() - cached.at > FETCH_RETRY_COOLDOWN_MS)
+    ) {
       return cached;
     }
     if (fetchInFlightKey === key) {
@@ -333,7 +440,9 @@
 
       if (!bestSynced && plainLines.filter(Boolean).length < 2) {
         const domLines = extractNativeDomLyrics(shelf);
-        if (domLines.filter(Boolean).length >= 2) {
+        const nativeText = domLines.filter(Boolean).join("\n");
+        const stale = isNativeLyricsStale(nativeText);
+        if (!stale && domLines.filter(Boolean).length >= 2) {
           plainLines = domLines;
           source = "YTM Fallback (Estimated)";
         }
@@ -341,10 +450,12 @@
 
       const result = {
         synced: bestSynced ? bestSynced.parsed : null,
-        plain: plainLines,
+        // With synced lyrics the plain text is redundant, so it is not kept.
+        plain: bestSynced ? [] : plainLines,
         source,
         credits: extractCreditsFromCandidate(chosenMeta),
         at: Date.now(),
+        durationUsed: durationSec > 10 ? durationSec : 0,
         retryable: source === "None"
       };
 
@@ -361,12 +472,16 @@
       return result;
     } catch {
       const domLines = extractNativeDomLyrics(shelf);
+      const domText = domLines.filter(Boolean).join("\n");
+      const stale = isNativeLyricsStale(domText);
+      const usable = !stale && domLines.filter(Boolean).length >= 2;
       const fallbackResult = {
         synced: null,
-        plain: domLines,
-        source: domLines.filter(Boolean).length >= 2 ? "YTM Fallback (Estimated)" : "None",
-        credits: "",
+        plain: usable ? domLines : [],
+        source: usable ? "YTM Fallback (Estimated)" : "None",
+        credits: { artist: "", album: "" },
         at: Date.now(),
+        durationUsed: durationSec > 10 ? durationSec : 0,
         retryable: true
       };
       syncedLyricsCache.set(key, fallbackResult);
@@ -392,24 +507,66 @@
     return null;
   }
 
-  function isLyricsTabSelected() {
-    const tab = findLyricsTab();
-    if (!tab) return false;
+  function isTabSelected(tab) {
     return tab.getAttribute("aria-selected") === "true" || tab.hasAttribute("active");
   }
 
-  function ensureLyricsTabSelected() {
+  function isLyricsTabSelected() {
+    const tab = findLyricsTab();
+    return tab ? isTabSelected(tab) : false;
+  }
+
+  async function ensureLyricsTabSelected() {
     const tab = findLyricsTab();
     if (!tab) return false;
-    if (tab.getAttribute("aria-selected") === "true" || tab.hasAttribute("active")) {
-      return true;
+    if (isTabSelected(tab)) return true;
+
+    // YouTube Music disables the LIRIK tab for tracks it flags as clean.
+    // Re-enable it so the extension can own the panel with LRCLIB lyrics.
+    if (tab.hasAttribute("disabled") || tab.getAttribute("aria-disabled") === "true") {
+      tab.removeAttribute("disabled");
+      tab.removeAttribute("aria-disabled");
     }
+    tab.style.pointerEvents = "auto";
+
     try {
       tab.click();
     } catch {
       return false;
     }
-    return true;
+
+    // The tab marks itself as selected in a microtask, so the state cannot be
+    // read right after the click. It is watched for a short while instead.
+    return waitForTabSelected(tab);
+  }
+
+  function waitForTabSelected(tab) {
+    if (isTabSelected(tab)) return true;
+    return new Promise((resolve) => {
+      let tries = 0;
+      const check = () => {
+        if (isTabSelected(tab)) {
+          resolve(true);
+          return;
+        }
+        if (++tries > 20) {
+          resolve(false);
+          return;
+        }
+        setTimeout(check, 25);
+      };
+      check();
+    });
+  }
+
+  // Selects the LIRIK tab and keeps trying for a short while, so the user is
+  // not stranded on another tab.
+  async function restoreLyricsTab(tries) {
+    for (let i = 0; i < tries; i++) {
+      if (await ensureLyricsTabSelected()) return true;
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+    return false;
   }
 
   function isPlayerFullscreen() {
@@ -589,6 +746,17 @@
     }
   }
 
+  function findLyricsPanelHost() {
+    const shelves = document.querySelectorAll(
+      "ytmusic-player-page ytmusic-description-shelf-renderer"
+    );
+    for (const shelf of shelves) {
+      if (getComputedStyle(shelf).display !== "none") return shelf;
+    }
+    if (shelves.length) return shelves[0];
+    return document.querySelector("ytmusic-player-page ytmusic-tab-renderer#tab-renderer");
+  }
+
   function syncShelfChildrenVisibility(shelf, hideNative) {
     if (!shelf) return;
     setParentScrollLock(shelf, hideNative);
@@ -608,13 +776,81 @@
     }
   }
 
+  function toggleMetaPanel() {
+    const host = document.getElementById("ytm-lyric-tab-host");
+    if (!host) return;
+    setMetaPanelOpen(!host.classList.contains("is-meta-open"));
+  }
+
+  // The meta block (source, artist, album) lives in its own header that can be
+  // pulled up, so the lyric column keeps its height and never jumps when the
+  // metadata changes.
+  function setMetaPanelOpen(open) {
+    const host = document.getElementById("ytm-lyric-tab-host");
+    const toggle = document.getElementById("ytm-header-toggle");
+    if (!host) return;
+    host.classList.toggle("is-meta-open", open);
+    if (toggle) {
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+    // The panel animates, so the lyric column only has its final size after
+    // the transition. The spacing is measured once that has happened.
+    metaAnimating = true;
+    clearTimeout(metaAnimationTimer);
+    metaAnimationTimer = setTimeout(() => {
+      metaAnimating = false;
+      lastSpacerHeight = 0;
+      refreshLyricSpacers();
+      requestAnimationFrame(() => syncHighlight(true));
+    }, 320);
+  }
+
+  function updateMetaPanel(sourceName, credits) {
+    const sourceEl = document.getElementById("ytm-meta-source");
+    const artistEl = document.getElementById("ytm-meta-artist");
+    const albumEl = document.getElementById("ytm-meta-album");
+    if (sourceEl) sourceEl.textContent = sourceName || "";
+    if (artistEl) artistEl.textContent = credits?.artist || "";
+    if (albumEl) albumEl.textContent = credits?.album || "";
+  }
+
   function ensureHostNode() {
     let host = document.getElementById("ytm-lyric-tab-host");
+    if (host && !host.isConnected) {
+      // The native shelf was removed on tab switch; rebuild the panel.
+      host.remove();
+      host = null;
+    }
     if (!host) {
       host = document.createElement("div");
       host.id = "ytm-lyric-tab-host";
       host.innerHTML = `
-        <div id="ytm-dual-lyrics" class="ytm-lyrics-pane"></div>
+        <div id="ytm-lyric-header" class="ytm-lyric-header">
+          <button
+            id="ytm-header-toggle"
+            class="ytm-header-handle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="ytm-lyric-meta"
+            title="Tarik ke atas untuk lirik, ke bawah untuk informasi"
+          ><span class="ytm-header-grip"></span></button>
+          <div id="ytm-lyric-meta" class="ytm-lyric-meta">
+            <div class="ytm-meta-row">
+              <span id="ytm-meta-source" class="ytm-meta-source"></span>
+            </div>
+            <div class="ytm-meta-row">
+              <span id="ytm-meta-artist" class="ytm-meta-artist"></span>
+              <span id="ytm-meta-album" class="ytm-meta-album"></span>
+            </div>
+          </div>
+        </div>
+        <div id="ytm-dual-lyrics" class="ytm-lyrics-pane">
+          <div id="ytm-lyrics-viewport" class="ytm-lyrics-viewport">
+            <div id="ytm-lyrics-track" class="ytm-lyrics-track"></div>
+            <div class="ytm-lyric-empty">Lirik tidak tersedia untuk lagu ini.</div>
+          </div>
+          <div class="ytm-lyric-ended-note">Lirik tidak tersedia untuk lagu ini.</div>
+        </div>
         <div class="ytm-bottom-dock">
           <div id="ytm-sync-readout" class="ytm-sync-readout">0:00 • Pas (0.0s)</div>
           <div id="ytm-dual-sync-bar" class="ytm-sync-bar" title="Atur delay lirik: (-) mundur, (+) maju">
@@ -629,22 +865,52 @@
       host.querySelector("#ytm-sync-minus")?.addEventListener("click", () => adjustTrackOffset(-0.5));
       host.querySelector("#ytm-sync-plus")?.addEventListener("click", () => adjustTrackOffset(0.5));
       host.querySelector("#ytm-offset-value")?.addEventListener("click", resetTrackOffset);
+      host.querySelector("#ytm-header-toggle")?.addEventListener("click", toggleMetaPanel);
+      host.querySelector("#ytm-header-toggle")?.addEventListener(
+        "wheel",
+        (event) => {
+          if (Math.abs(event.deltaY) < 6) return;
+          event.preventDefault();
+          // Scrolling up pulls the metadata open, scrolling down hides it.
+          setMetaPanelOpen(event.deltaY < 0);
+        },
+        { passive: false }
+      );
 
-      const pane = host.querySelector("#ytm-dual-lyrics");
-      if (pane) {
-        pane.addEventListener(
+      const viewport = host.querySelector("#ytm-lyrics-viewport");
+      if (viewport) {
+        // The viewport is the scroll container, so manual browsing has to be
+        // detected there. Scrolls the extension triggers itself are ignored.
+        viewport.addEventListener(
           "wheel",
           () => {
             userScrolledAt = Date.now();
-            pane.classList.add("is-manual-browsing");
+            viewport.classList.add("is-manual-browsing");
           },
           { passive: true }
         );
-        pane.addEventListener("scroll", () => {
+        viewport.addEventListener("scroll", () => {
+          if (programmaticScrollUntil && Date.now() < programmaticScrollUntil) return;
           if (Date.now() - userScrolledAt < 4000) {
-            pane.classList.add("is-manual-browsing");
+            viewport.classList.add("is-manual-browsing");
           }
         });
+
+        // The spacer padding depends on the height of the viewport. When that
+        // height changes - the panel is rebuilt, the metadata panel opens, the
+        // window is resized - the padding has to be measured again and the
+        // active line parked on the eye level again.
+        if (typeof ResizeObserver !== "undefined") {
+          const observer = new ResizeObserver(() => {
+            lastSpacerHeight = 0;
+            refreshLyricSpacers();
+            const activeEl = lyricItems[activeIndex]?.el;
+            if (activeEl && !viewport.classList.contains("is-manual-browsing")) {
+              scrollActiveToEyeLevel(viewport, activeEl);
+            }
+          });
+          observer.observe(viewport);
+        }
       }
     }
     return host;
@@ -690,6 +956,7 @@
     if (hoverZone) {
       hoverZone.style.pointerEvents = "none";
     }
+
     const fsRoot = document.body;
     if (overlay.parentElement !== fsRoot) {
       fsRoot.appendChild(overlay);
@@ -699,10 +966,24 @@
     return overlay;
   }
 
+  function trackBottomHover(event) {
+    if (!isPlayerFullscreen()) {
+      syncBottomHoverState(false);
+      return;
+    }
+    const zone = document.getElementById("ytm-fs-bottom-hover-zone");
+    if (!zone) return;
+    const rect = zone.getBoundingClientRect();
+    const inside = event.clientY >= rect.top;
+    syncBottomHoverState(inside);
+  }
+
   function applyCenteredFiveLineWindow(targetIdx, forceScroll) {
     if (lyricItems.length === 0) return;
 
     const pane = document.getElementById("ytm-dual-lyrics");
+    const viewport = document.getElementById("ytm-lyrics-viewport");
+    const track = document.getElementById("ytm-lyrics-track");
     const centerIdx = targetIdx >= 0 ? targetIdx : 0;
     const halfSpan = Math.floor(MAX_VISIBLE_LINES / 2);
     const windowStart = Math.max(
@@ -712,8 +993,8 @@
     const windowEnd = windowStart + MAX_VISIBLE_LINES;
 
     const manualMode = Boolean(pane && Date.now() - userScrolledAt < 4000);
-    if (pane && !manualMode) {
-      pane.classList.remove("is-manual-browsing");
+    if (viewport && !manualMode) {
+      viewport.classList.remove("is-manual-browsing");
     }
 
     for (let i = 0; i < lyricItems.length; i++) {
@@ -730,20 +1011,82 @@
       el.classList.toggle("is-after-active", inWindow && relPos > 0);
     }
 
+    lastWindowStart = windowStart;
+
     const activeEl = lyricItems[centerIdx]?.el;
-    if (pane && activeEl && (forceScroll || !manualMode)) {
-      lastWindowStart = windowStart;
-      const paneRect = pane.getBoundingClientRect();
-      const elRect = activeEl.getBoundingClientRect();
-      const currentDelta = elRect.top + elRect.height / 2 - (paneRect.top + paneRect.height / 2);
-      const desiredScrollTop = pane.scrollTop + currentDelta;
-      pane.scrollTo({
-        top: Math.max(0, desiredScrollTop),
-        behavior: "smooth"
-      });
-    } else {
-      lastWindowStart = windowStart;
+    if (!viewport || !activeEl || !track) return;
+    if (manualMode) return;
+
+    // The padding has to be in place before the position is measured.
+    refreshLyricSpacers();
+    scrollActiveToEyeLevel(viewport, activeEl);
+  }
+
+  // The spacer padding is derived from the viewport height, so a resize can
+  // shift the lines between the measurement and the scroll. The position is
+  // therefore corrected once more on the next frame.
+  function scrollActiveToEyeLevel(viewport, activeEl) {
+    // A pending frame from the previous line would measure the wrong element.
+    if (eyeLevelFrame) {
+      cancelAnimationFrame(eyeLevelFrame);
+      eyeLevelFrame = 0;
     }
+    if (!activeEl.isConnected) return;
+
+    // The scroll is applied right away instead of on the next frame: in a
+    // background tab the frames are throttled, so a deferred scroll would
+    // only reach the user long after the line had changed.
+    const vpRect = viewport.getBoundingClientRect();
+    const elRect = activeEl.getBoundingClientRect();
+    // The line is scaled about its centre, so the measured centre stays the
+    // visual centre.
+    const drift =
+      elRect.top + elRect.height / 2 - (vpRect.top + vpRect.height / 2);
+    if (Math.abs(drift) < 1) return;
+
+    programmaticScrollUntil = Date.now() + 400;
+    viewport.scrollTop = Math.max(0, viewport.scrollTop + drift);
+
+    // A reflow (a font swap, a resize) can move the line again, so the
+    // position is checked once more on the next frame.
+    eyeLevelFrame = requestAnimationFrame(() => {
+      eyeLevelFrame = 0;
+      if (!activeEl.isConnected) return;
+      // Another line took over in the meantime - that one owns the position.
+      if (!activeEl.classList.contains("is-active")) return;
+
+      const vp = viewport.getBoundingClientRect();
+      const el = activeEl.getBoundingClientRect();
+      const d = el.top + el.height / 2 - (vp.top + vp.height / 2);
+      if (Math.abs(d) < 1) return;
+
+      programmaticScrollUntil = Date.now() + 400;
+      viewport.scrollTop = Math.max(0, viewport.scrollTop + d);
+    });
+  }
+
+  // The viewport scrolls, so the first and the last line need empty space
+  // around them to be able to sit on the eye level. The padding only depends
+  // on the viewport height, so it is recomputed when that height changes.
+  // Recomputing it on every scroll would move the content and cancel the
+  // scroll that is being set.
+  function refreshLyricSpacers() {
+    // While the metadata panel animates, the height changes on every frame.
+    // Recomputing the padding then would move the content continuously.
+    if (metaAnimating) return;
+
+    const viewport = document.getElementById("ytm-lyrics-viewport");
+    const track = document.getElementById("ytm-lyrics-track");
+    if (!viewport || !track || !lyricItems.length) return;
+
+    const vpH = viewport.clientHeight;
+    if (vpH < 80) return;
+    if (vpH === lastSpacerHeight) return;
+
+    lastSpacerHeight = vpH;
+    const pad = Math.round(vpH / 2);
+    track.style.paddingTop = `${pad}px`;
+    track.style.paddingBottom = `${pad}px`;
   }
 
   function applyFullscreenWindow(targetIdx) {
@@ -785,11 +1128,91 @@
       }
     }
 
+    // A mashup/medley holds more than one song: the lyrics stop halfway and
+    // the audio keeps going. Show the "no lyrics" state instead of freezing
+    // on the last line forever.
+    const lastLine = lyricItems[lyricItems.length - 1];
+    const lyricsEnded =
+      nextIdx === lyricItems.length - 1 &&
+      lastLine &&
+      effectiveTime > lastLine.startTime + 12 &&
+      isFinite(video.duration) &&
+      video.duration - lastLine.startTime > 30;
+
+    if (lyricsEnded) {
+      if (activeIndex !== -2) {
+        activeIndex = -2;
+        setLyricsEndedState(true);
+      }
+      return;
+    }
+    if (activeIndex === -2) {
+      activeIndex = -1;
+      setLyricsEndedState(false);
+    }
+
     if (nextIdx !== activeIndex || forceScroll) {
       activeIndex = nextIdx;
       applyCenteredFiveLineWindow(nextIdx, forceScroll);
       applyFullscreenWindow(nextIdx);
+    } else if (forceScroll) {
+      // The active line did not change, but the panel was resized, so the
+      // position still has to be recalculated.
+      applyCenteredFiveLineWindow(nextIdx, true);
     }
+
+    // The layout can shift without the active line changing (a resize, a
+    // font swap), so the eye level is checked on every tick as well.
+    if (!forceScroll && nextIdx >= 0) {
+      const viewport = document.getElementById("ytm-lyrics-viewport");
+      const activeEl = lyricItems[nextIdx]?.el;
+      if (viewport && activeEl && Date.now() - lastEyeLevelCheck > 400) {
+        lastEyeLevelCheck = Date.now();
+        const vpRect = viewport.getBoundingClientRect();
+        const elRect = activeEl.getBoundingClientRect();
+        const drift =
+          elRect.top + elRect.height / 2 - (vpRect.top + vpRect.height / 2);
+        if (Math.abs(drift) > 2) {
+          scrollActiveToEyeLevel(viewport, activeEl);
+        }
+      }
+    }
+  }
+
+  // Three states for the lyric column: normal lyrics, lyrics that ran out
+  // halfway through a mashup, and a track without any lyrics at all.
+  function setLyricsEndedState(ended) {
+    const pane = document.getElementById("ytm-dual-lyrics");
+    const fsStage = document.getElementById("ytm-fs-stage");
+    const track = document.getElementById("ytm-lyrics-track");
+    const host = document.getElementById("ytm-lyric-tab-host");
+
+    if (host) host.classList.toggle("is-lyrics-ended", ended);
+    if (track) track.classList.toggle("is-hidden", ended);
+    if (pane) {
+      const note = pane.querySelector(".ytm-lyric-ended-note");
+      if (note) note.classList.toggle("is-visible", ended);
+    }
+    if (fsStage) {
+      let note = fsStage.querySelector(".ytm-fs-ended-note");
+      if (ended && !note) {
+        note = document.createElement("div");
+        note.className = "ytm-fs-ended-note";
+        note.textContent = "Lirik tidak tersedia untuk lagu ini.";
+        fsStage.appendChild(note);
+      }
+      if (note) note.classList.toggle("is-visible", ended);
+    }
+  }
+
+  // The notice for a track without lyrics lives inside the lyric column, so it
+  // stays readable no matter whether the metadata panel is open.
+  function setLyricsEmptyState(empty) {
+    const viewport = document.getElementById("ytm-lyrics-viewport");
+    const track = document.getElementById("ytm-lyrics-track");
+    const note = viewport && viewport.querySelector(".ytm-lyric-empty");
+    if (note) note.classList.toggle("is-visible", empty);
+    if (track) track.classList.toggle("is-hidden", empty);
   }
 
   function updateSurfaceVisibility(fullscreenActive, tabSelected) {
@@ -797,16 +1220,32 @@
     const fsOverlay = document.getElementById("ytm-fs-lyrics-overlay");
 
     const hasLyrics = lyricItems.length > 0;
-    const showFs = fullscreenActive && hasLyrics;
-    const showTab = !fullscreenActive && tabSelected && hasLyrics;
+    // The overlay stays up even without lyrics so the "Lirik tidak tersedia"
+    // notice is readable instead of leaving the screen empty.
+    const showFs = fullscreenActive && (hasLyrics || fsStageHasNotice());
+    // The panel stays visible even without lyrics so the notice is readable
+    // instead of leaving the tab blank.
+    const showTab = !fullscreenActive && tabSelected;
 
     if (host) {
+      const wasVisible = host.classList.contains("is-visible");
       host.classList.toggle("is-visible", showTab);
+      // The spacers need the real panel height, which only exists once the
+      // panel is on screen.
+      if (showTab && !wasVisible) {
+        refreshLyricSpacers();
+        syncHighlight(true);
+      }
     }
     if (fsOverlay) {
       fsOverlay.classList.toggle("is-visible", showFs);
     }
     updateFsToggleUI();
+  }
+
+  function fsStageHasNotice() {
+    const fsStage = document.getElementById("ytm-fs-stage");
+    return Boolean(fsStage && fsStage.querySelector(".ytm-fs-empty, .ytm-fs-ended-note.is-visible"));
   }
 
   function renderLyricsView(forceRefresh = false) {
@@ -821,19 +1260,29 @@
 
     // Make the LIRIK tab the default view once per track.
     if (autoTabDoneKey !== key && autoTabRequestedKey !== key) {
-      if (ensureLyricsTabSelected()) {
-        autoTabRequestedKey = key;
-      }
+      ensureLyricsTabSelected().then((selected) => {
+        if (selected) autoTabRequestedKey = key;
+      });
     }
     if (isLyricsTabSelected()) {
       autoTabDoneKey = key;
     }
 
     const tabSelected = isLyricsTabSelected();
-    const shelf = document.querySelector("ytmusic-player-page ytmusic-description-shelf-renderer");
+    const shelf = tabSelected ? findLyricsPanelHost() : null;
 
     syncFullscreenBodyState(fullscreenActive);
+    document.body.classList.toggle("ytm-lyrics-tab-active", tabSelected);
 
+    // Leaving fullscreen must not strand the user on another tab with no
+    // lyrics anywhere, so bring the LIRIK tab back once.
+    if (wasPlayerFullscreen && !fullscreenActive) {
+      wasPlayerFullscreen = false;
+      // The tab switch is confirmed asynchronously, so it is retried a few
+      // times before it is given up on.
+      restoreLyricsTab(6);
+    }
+    wasPlayerFullscreen = fullscreenActive;
     if (key !== activeTrackKey) {
       activeTrackKey = key;
       renderedTrackKey = "";
@@ -844,30 +1293,81 @@
       userScrolledAt = 0;
       trackOffsetSec = typeof savedOffsetsMap[key] === "number" ? savedOffsetsMap[key] : 0;
       updateOffsetUI();
+      // The "lyrics ran out" notice belongs to the previous track, so it has
+      // to be cleared before the new track is rendered.
+      setLyricsEndedState(false);
+      // The lyrics that are in the DOM right now still belong to the previous
+      // track, so they are what identifies leftovers later on.
+      nativeTextBeforeTrackChange = nativeLyricsSnapshot.text;
+      // Read the native lyrics again: the new track may have brought its own.
+      readNativeLyricsState(shelf);
     }
 
-    // Keep the extension host inside the native lyrics shelf so the native
-    // lyrics can be hidden, which prevents duplicated lyric surfaces.
-    if (shelf && host.parentElement !== shelf) {
-      shelf.appendChild(host);
-    }
-    if (shelf) {
-      syncShelfChildrenVisibility(shelf, true);
+    // Mount the extension panel inside the native lyrics area when available so
+    // the native lyrics can be hidden, otherwise inside the tab renderer.
+    // The native content is only hidden while the LIRIK tab is active.
+    if (tabSelected) {
+      if (shelf && host.parentElement !== shelf) {
+        shelf.appendChild(host);
+      }
+      if (shelf) {
+        syncShelfChildrenVisibility(shelf, true);
+      }
     } else if (host.parentElement !== document.body) {
       syncShelfChildrenVisibility(host.parentElement, false);
       document.body.appendChild(host);
     }
-
     const tabJustSwitched = tabSelected && !lastTabSelected;
     lastTabSelected = tabSelected;
 
     const video = getVideoEl();
-    const duration = video ? video.duration : 0;
+    const duration = video && Number.isFinite(video.duration) ? video.duration : 0;
     const cached = syncedLyricsCache.get(key);
     const cacheExpired =
       cached && cached.retryable && Date.now() - cached.at > FETCH_RETRY_COOLDOWN_MS;
 
-    if ((!cached || cacheExpired) && fetchInFlightKey !== key) {
+    // The duration is only known once the stream is loaded. Waiting forever for
+    // it would leave the panel stuck on "Memuat lirik...", so the first fetch
+    // goes out without it and is repeated once a real duration shows up.
+    const durationReady = duration > 10;
+    if (!durationReady) {
+      if (pendingDurationKey !== key) {
+        pendingDurationKey = key;
+        pendingDurationSince = Date.now();
+      }
+    } else {
+      pendingDurationKey = "";
+    }
+    const durationWaitOver =
+      pendingDurationKey === key && Date.now() - pendingDurationSince > 4000;
+
+    // A cached entry fetched without a duration may be the wrong length; redo
+    // the lookup once the real duration is known.
+    const durationMismatch =
+      cached &&
+      durationReady &&
+      cached.durationUsed > 0 &&
+      Math.abs(cached.durationUsed - duration) > 5;
+
+    // YouTube Music renders the lyrics of the new track some time after the
+    // track changed, so the native lyrics are re-read while waiting.
+    if (tabSelected && shelf) {
+      const currentText = nativeLyricsSnapshot.text;
+      const freshText = extractNativeDomLyrics(shelf)
+        .filter(Boolean)
+        .join("\n");
+      if (freshText && freshText !== currentText) {
+        readNativeLyricsState(shelf);
+      } else if (!currentText) {
+        readNativeLyricsState(shelf);
+      }
+    }
+
+    if (
+      (!cached || cacheExpired || durationMismatch) &&
+      fetchInFlightKey !== key &&
+      (durationReady || durationWaitOver)
+    ) {
       fetchSyncedLyricsForTrack(key, title, artist, duration, shelf);
     }
 
@@ -878,8 +1378,15 @@
     if (!cached) {
       if (renderedTrackKey !== `${key}::LOADING`) {
         renderedTrackKey = `${key}::LOADING`;
-        lyricsPane.innerHTML = `<div class="ytm-lyric-hint">Memuat lirik...</div>`;
-        if (fsStage) fsStage.innerHTML = "";
+        const track = lyricsPane.querySelector("#ytm-lyrics-track");
+        updateMetaPanel("Memuat lirik...", null);
+        setLyricsEmptyState(false);
+        if (track) track.replaceChildren();
+        // The stage keeps a placeholder, otherwise the overlay would have
+        // nothing to show and would disappear while the lyrics load.
+        if (fsStage) {
+          fsStage.innerHTML = `<div class="ytm-fs-empty">Memuat lirik...</div>`;
+        }
         lyricItems = [];
         fsLyricItems = [];
       }
@@ -897,9 +1404,11 @@
       baseTimed = buildEstimatedTimings(cached.plain, duration);
       sourceName = cached.source || "LRCLIB (Plain)";
     } else {
-      // Lirik native YouTube Music bisa muncul belakangan; ambil langsung dari DOM tiap render.
+      // The native lyrics can arrive after the first fetch, so re-read them here
+      // - but only when they demonstrably belong to this track.
       const domLines = extractNativeDomLyrics(shelf);
-      if (domLines.filter(Boolean).length >= 2) {
+      const domText = domLines.filter(Boolean).join("\n");
+      if (!isNativeLyricsStale(domText) && domLines.filter(Boolean).length >= 2) {
         baseTimed = buildEstimatedTimings(domLines, duration);
         sourceName = "YTM Fallback (Estimated)";
       }
@@ -910,8 +1419,13 @@
       fsLyricItems = [];
       if (renderedTrackKey !== `${key}::NONE`) {
         renderedTrackKey = `${key}::NONE`;
-        lyricsPane.innerHTML = `<div class="ytm-lyric-hint">Lirik tidak tersedia untuk lagu ini.</div>`;
-        if (fsStage) fsStage.innerHTML = "";
+        const track = lyricsPane.querySelector("#ytm-lyrics-track");
+        updateMetaPanel("", null);
+        setLyricsEmptyState(true);
+        if (track) track.replaceChildren();
+        if (fsStage) {
+          fsStage.innerHTML = `<div class="ytm-fs-empty">Lirik tidak tersedia untuk lagu ini.</div>`;
+        }
       }
       updateSurfaceVisibility(fullscreenActive, tabSelected);
       return;
@@ -926,14 +1440,11 @@
     renderedTrackKey = renderId;
     const timeline = buildCleanTimeline(baseTimed);
 
-    const frag = document.createDocumentFragment();
-    const hint = document.createElement("div");
-    hint.className = "ytm-lyric-hint";
-    hint.textContent = cached.credits
-      ? `${sourceName} • ${cached.credits}`
-      : sourceName;
-    frag.appendChild(hint);
+    const lyricsTrack = lyricsPane.querySelector("#ytm-lyrics-track");
+    updateMetaPanel(sourceName, cached.credits);
+    setLyricsEmptyState(false);
 
+    const frag = document.createDocumentFragment();
     const fsFrag = document.createDocumentFragment();
 
     lyricItems = timeline.map((item, idx) => {
@@ -993,11 +1504,17 @@
       return { el: fp, index: idx };
     });
 
-    lyricsPane.replaceChildren(frag);
+    if (lyricsTrack) {
+      lyricsTrack.replaceChildren(frag);
+      lyricsTrack.dataset.ytmOffset = "0";
+      lyricsTrack.style.transform = "translateY(0)";
+      // New lines mean new content, so the spacer padding is measured again.
+      lastSpacerHeight = 0;
+    }
     if (fsStage) {
       fsStage.replaceChildren(fsFrag);
     }
-
+    setLyricsEndedState(false);
     activeIndex = -1;
     lastWindowStart = -1;
     updateSurfaceVisibility(fullscreenActive, tabSelected);
@@ -1017,6 +1534,20 @@
     renderLyricsView(false);
     syncHighlight(true);
   });
+
+  window.addEventListener("resize", () => {
+    // The panel height changed, so the spacer padding has to be measured
+    // again. That moves the content, so the position is corrected on the
+    // frame after the new padding is in place.
+    lastSpacerHeight = 0;
+    requestAnimationFrame(() => {
+      refreshLyricSpacers();
+      requestAnimationFrame(() => syncHighlight(true));
+    });
+  });
+
+  document.addEventListener("mousemove", trackBottomHover, { passive: true });
+  document.addEventListener("mouseleave", () => syncBottomHoverState(false));
 
   document.addEventListener(
     "click",

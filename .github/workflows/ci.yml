@@ -18,12 +18,16 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Check JavaScript syntax
         run: |
           node --check content.js
           node --check background.js
+          node --check tests/layout-check.js
 
       - name: Validate manifest.json
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
+
+      - name: Check the lyric panel layout
+        run: node tests/layout-check.js

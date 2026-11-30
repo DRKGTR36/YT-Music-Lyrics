@@ -1,103 +1,60 @@
-# Contributor Covenant Code of Conduct
+# Code of Conduct
 
-## Our Pledge
+## The short version
 
-We as members, contributors, and leaders pledge to make participation in our
-community a harassment-free experience for everyone, regardless of age, body
-size, visible or invisible disability, ethnicity, sex characteristics, gender
-identity and expression, level of experience, education, socio-economic status,
-nationality, personal appearance, race, religion, or sexual identity and
-orientation.
+This is a small open source project and we want it to stay pleasant to be part of. Treat people like people. Assume good faith. When you get something wrong, fix it and move on.
 
-We pledge to act and interact in ways that contribute to an open, welcoming,
-diverse, inclusive, and healthy community.
+## What we expect
 
-## Our Standards
+- Be kind. You do not have to agree to be decent about it.
+- Respect that people disagree, and that some of them have been here longer than you.
+- Take feedback well, and give it well. Say what you mean without making it personal.
+- Own your mistakes. Apologise to the person you affected, not just in a changelog.
+- Put the project ahead of your ego.
 
-Examples of behavior that contributes to a positive environment:
+## What is not okay
 
-- Demonstrating empathy and kindness toward other people.
-- Being respectful of differing opinions, viewpoints, and experiences.
-- Giving and gracefully accepting constructive feedback.
-- Accepting responsibility and apologizing to those affected by our mistakes.
-- Focusing on what is best for the overall community.
+- Sexual language or imagery, and sexual attention of any kind.
+- Harassment, personal or political attacks, and trolling.
+- Publishing someone else private information, like an email address or a phone number, without their permission.
+- Anything else that would make the project a place people do not want to be.
 
-Examples of unacceptable behavior:
+## Reporting
 
-- The use of sexualized language or imagery, and sexual attention or advances of any kind.
-- Trolling, insulting or derogatory comments, and personal or political attacks.
-- Public or private harassment.
-- Publishing others' private information, such as a physical or email address,
-  without their explicit permission.
-- Other conduct which could reasonably be considered inappropriate in a
-  professional setting.
+If something happens, open a confidential issue or contact the repository owner directly. Reports get read, investigated, and handled fairly. We will keep the name of whoever reports it out of the discussion.
 
-## Enforcement Responsibilities
+## What happens next
 
-Community leaders are responsible for clarifying and enforcing our standards of
-acceptable behavior and will take appropriate and fair corrective action in
-response to any behavior that they deem inappropriate, threatening, offensive,
-or harmful.
+### 1. A word about it
+
+**What happened:** A comment, a commit message, or an issue that was off.
+
+**What we do:** A private note from a maintainer explaining what did not land, and what would land better. No punishment, no drama.
+
+### 2. A warning
+
+**What happened:** A pattern, or a second time.
+
+**What we do:** A warning that spells out the consequences. No interaction with the people involved, including the maintainers enforcing this, for a set amount of time.
+
+### 3. A temporary ban
+
+**What happened:** Something serious, or something that keeps happening.
+
+**What we do:** A break from the project for a while. No public contact, no issues, no pull requests.
+
+### 4. A permanent ban
+
+**What happened:** Harassment, aggression, or a pattern of ignoring the steps above.
+
+**What we do:** The person stays away from the project permanently.
 
 ## Scope
 
-This Code of Conduct applies within all community spaces, and also applies when
-an individual is officially representing the community in public spaces.
+This applies everywhere the project lives: issues, pull requests, discussions, and anywhere you are representing the project in public.
 
-## Enforcement
+## Credit
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement by opening a
-confidential issue or contacting the repository owner. All complaints will be
-reviewed and investigated promptly and fairly.
-
-All community leaders are obligated to respect the privacy and security of the
-reporter of any incident.
-
-## Enforcement Guidelines
-
-Community leaders will follow these Community Impact Guidelines in determining
-the consequences for any action they deem in violation of this Code of Conduct:
-
-### 1. Correction
-
-**Community Impact**: Use of inappropriate language or other behavior deemed
-unprofessional or unwelcome.
-
-**Consequence**: A private, written warning from community leaders, providing
-clarity around the nature of the violation and an explanation of why the
-behavior was inappropriate. A public apology may be requested.
-
-### 2. Warning
-
-**Community Impact**: A violation through a single incident or series of
-actions.
-
-**Consequence**: A warning with consequences for continued behavior. No
-interaction with the people involved, including unsolicited interaction with
-those enforcing the Code of Conduct, for a specified period of time.
-
-### 3. Temporary Ban
-
-**Community Impact**: A serious violation of community standards, including
-sustained inappropriate behavior.
-
-**Consequence**: A temporary ban from any sort of interaction or public
-communication with the community for a specified period of time.
-
-### 4. Permanent Ban
-
-**Community Impact**: Demonstrating a pattern of violation of community
-standards, including sustained inappropriate behavior, harassment of an
-individual, or aggression toward or disparagement of classes of individuals.
-
-**Consequence**: A permanent ban from any sort of public interaction within the
-community.
-
-## Attribution
-
-This Code of Conduct is adapted from the [Contributor Covenant][homepage],
-version 2.1, available at
-<https://www.contributor-covenant.org/version/2/1/code_of_conduct.html>.
+Adapted from the [Contributor Covenant][homepage], version 2.1.
 
 [homepage]: https://www.contributor-covenant.org

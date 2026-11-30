@@ -1,31 +1,35 @@
 name: Feature request
-description: Suggest an improvement to the extension
+description: Suggest something for the extension
+title: "[Feature] "
 labels: [enhancement]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: What problem would this solve?
-      description: Describe the situation you are in, not only the solution you have in mind.
+      label: What is the problem?
+      description: Describe the situation you are in. The fix can be your idea or someone else's.
+      placeholder: |
+        Every time the panel rebuilds after a track change, the highlighted
+        line jumps for a second.
     validations:
       required: true
 
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed solution
-    validations:
+      label: What would you like to happen?
+      validations:
       required: true
 
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives you considered
+      label: Anything you already tried?
 
   - type: checkboxes
     id: checks
     attributes:
-      label: Checks
+      label: Quick check
       options:
-        - label: I searched existing issues for this feature.
+        - label: I looked through the open issues for this one.
           required: true

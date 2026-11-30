@@ -1,5 +1,16 @@
+# Local tooling and agent workspaces
 .kilo/
+graphify-out/
+CLAUDE.md
+
+# Dependencies and build output
 node_modules/
 *.zip
+
+# Screenshots produced by the local test runs
+tests/shots/
+docs/
+
+# OS files
 .DS_Store
 Thumbs.db

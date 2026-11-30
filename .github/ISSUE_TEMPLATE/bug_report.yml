@@ -1,5 +1,6 @@
 name: Bug report
-description: Something in the extension does not work as expected
+description: Something is off with the extension
+title: "[Bug] "
 labels: [bug]
 body:
   - type: textarea
@@ -7,13 +8,16 @@ body:
     attributes:
       label: What happened?
       description: What did you see, and what did you expect instead?
+      placeholder: |
+        The highlighted line sits too high when the panel has long lines.
+        I expected it to stay in the middle.
     validations:
       required: true
 
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce
+      label: How do I get there?
       placeholder: |
         1. Open YouTube Music and play ...
         2. Switch to the Lyrics tab
@@ -24,7 +28,7 @@ body:
   - type: input
     id: track
     attributes:
-      label: Track
+      label: Which track?
       placeholder: Title - Artist
     validations:
       required: true
@@ -33,7 +37,7 @@ body:
     id: chrome-version
     attributes:
       label: Chrome version
-      placeholder: Chrome 120
+      placeholder: Chrome 140
     validations:
       required: true
 
@@ -48,13 +52,13 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Console output or screenshots
-      description: Optional, but very helpful for layout and sync issues.
+      label: Screenshot or console output
+      description: Optional, but it saves a round trip for anything visual.
 
   - type: checkboxes
     id: checks
     attributes:
-      label: Checks
+      label: Quick check
       options:
-        - label: I searched existing issues for this problem.
+        - label: I looked through the open issues for this one.
           required: true

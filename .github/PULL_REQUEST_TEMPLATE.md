@@ -1,19 +1,20 @@
-## What does this change?
+## What changed
 
-Describe the change and the problem it solves.
+What does this PR do, and what problem was it solving?
 
 Related issue: #
 
-## How was it tested?
+## How you checked it
 
 - Chrome version and OS:
-- Track(s) used for testing:
-- Steps taken:
+- Tracks you tested with:
+- What you actually did:
 
-## Checklist
+## Before you hit merge
 
-- [ ] The extension still loads unpacked from `chrome://extensions` without errors.
+- [ ] The extension still loads from `chrome://extensions` without errors.
 - [ ] `node --check content.js` and `node --check background.js` pass.
+- [ ] `node tests/layout-check.js` passes.
 - [ ] `manifest.json` is still valid JSON.
-- [ ] I did not reformat unrelated lines.
-- [ ] I updated the documentation if behavior changed.
+- [ ] You did not reformat lines you did not touch.
+- [ ] Docs and README updated, if the behaviour changed.
