@@ -7,6 +7,14 @@ This extension fixes that. It pulls synced lyrics from [LRCLIB](https://lrclib.n
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/DRKGTR36/YT-Music-Lyrics?label=download)](https://github.com/DRKGTR36/YT-Music-Lyrics/releases/latest)
 
+## Download
+
+**[Download ytm-dual-column-lyrics.zip](https://github.com/DRKGTR36/YT-Music-Lyrics/releases/latest/download/ytm-dual-column-lyrics.zip)**
+
+Unzip it and load the folder. It runs in Chrome, Edge, Brave, Opera and Firefox from the same files.
+
+The link always points at the newest release. All of them: <https://github.com/DRKGTR36/YT-Music-Lyrics/releases>
+
 ## What you get
 
 - **Synced lyrics that actually follow the song.** Seven lines, the current one in the middle, everything dimming in and out around it. Click any line to jump the song there.
@@ -29,7 +37,7 @@ This extension fixes that. It pulls synced lyrics from [LRCLIB](https://lrclib.n
 
 ### Chrome, Edge, Brave, Opera
 
-1. Download the `.zip` from the [latest release](https://github.com/DRKGTR36/YT-Music-Lyrics/releases/latest).
+1. Download the `.zip` from the [download link above](https://github.com/DRKGTR36/YT-Music-Lyrics/releases/latest/download/ytm-dual-column-lyrics.zip) - or from the [latest release page](https://github.com/DRKGTR36/YT-Music-Lyrics/releases/latest).
 2. Unzip it somewhere you will keep it.
 3. Open `chrome://extensions`.
 4. Turn on **Developer mode** (top right).
@@ -42,7 +50,7 @@ The zip holds `manifest.json`, `content.js`, `styles.css`, the small settings wi
 
 Same folder, same steps - just point **Load Temporary Add-on** at `manifest.json`. The extension has no background script, so there is nothing that works in one browser and not the other.
 
-1. Download the `.zip` from the [latest release](https://github.com/DRKGTR36/YT-Music-Lyrics/releases/latest).
+1. Download the `.zip` from the [download link above](https://github.com/DRKGTR36/YT-Music-Lyrics/releases/latest/download/ytm-dual-column-lyrics.zip) - or from the [latest release page](https://github.com/DRKGTR36/YT-Music-Lyrics/releases/latest).
 2. Unzip it.
 3. Open `about:debugging#/runtime/this-firefox`.
 4. **Load Temporary Add-on** and pick `manifest.json` in the folder you unzipped.
