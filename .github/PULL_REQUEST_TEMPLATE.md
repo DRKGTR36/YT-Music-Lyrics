@@ -13,7 +13,7 @@ Related issue: #
 ## Before you hit merge
 
 - [ ] The extension still loads from `chrome://extensions` without errors.
-- [ ] `node --check content.js` and `node --check background.js` pass.
+- [ ] `node --check content.js` passes.
 - [ ] `node tests/layout-check.js` passes.
 - [ ] `manifest.json` is still valid JSON.
 - [ ] You did not reformat lines you did not touch.

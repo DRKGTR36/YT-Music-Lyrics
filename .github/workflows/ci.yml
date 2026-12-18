@@ -23,7 +23,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check content.js
-          node --check background.js
+          node --check options.js
           node --check tests/layout-check.js
           node --check tests/firefox-check.js
 

@@ -1,0 +1,183 @@
+/* The small window that opens from the icon of the extension. It is narrow
+   on purpose, so the tab of YouTube Music stays visible while it is used. */
+
+html {
+  background-color: #0f0f0f;
+  color: #f1f1f1;
+  font-family: "YouTube Sans", Roboto, Arial, sans-serif;
+}
+
+body {
+  margin: 0;
+  padding: 12px;
+  width: 300px;
+}
+
+h2 {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #888;
+  margin: 0 0 2px;
+}
+
+section {
+  background-color: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 10px;
+  padding: 12px 14px 14px;
+  margin-bottom: 10px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 0;
+  cursor: pointer;
+}
+
+.row + .row {
+  border-top: 1px solid #262626;
+}
+
+.row .text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.row strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.row small {
+  color: #8a8a8a;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+input[type="checkbox"] {
+  appearance: none;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border-radius: 10px;
+  background-color: #3a3a3a;
+  position: relative;
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: #f1f1f1;
+  transition: transform 0.18s ease;
+}
+
+input[type="checkbox"]:checked {
+  background-color: #3ea6ff;
+}
+
+input[type="checkbox"]:checked::after {
+  transform: translateX(16px);
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid #3ea6ff;
+  outline-offset: 3px;
+}
+
+.stats {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+
+.stat {
+  flex: 1;
+  background-color: #101010;
+  border: 1px solid #262626;
+  border-radius: 8px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat .num {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.stat .label {
+  font-size: 10.5px;
+  color: #8a8a8a;
+}
+
+.list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  border: 1px solid #262626;
+  border-radius: 8px;
+  overflow: hidden;
+  max-height: 148px;
+  overflow-y: auto;
+}
+
+.list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.list li + li {
+  border-top: 1px solid #232323;
+}
+
+.list li .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list li .when {
+  color: #7a7a7a;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.list li.empty {
+  color: #6f6f6f;
+  justify-content: center;
+}
+
+button {
+  font: inherit;
+  font-size: 12px;
+  color: #f1f1f1;
+  background-color: #2a2a2a;
+  border: 1px solid #3a3a3a;
+  border-radius: 7px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+button:hover {
+  background-color: #353535;
+}

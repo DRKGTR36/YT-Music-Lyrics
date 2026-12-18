@@ -312,6 +312,14 @@ ytmusic-tab-renderer#tab-renderer > #ytm-lyric-tab-host {
   transform: scale(1.04);
 }
 
+/* The background of the page carries the colours of the track, so the lines
+   need a shadow of their own to stay readable on a bright cover. */
+.ytm-lyric-line {
+  text-shadow:
+    0 1px 10px rgba(0, 0, 0, 0.85),
+    0 0 26px rgba(0, 0, 0, 0.55);
+}
+
 .ytm-lyric-instrumental {
   letter-spacing: 4px;
 }
@@ -423,17 +431,25 @@ ytmusic-tab-renderer#tab-renderer > #ytm-lyric-tab-host {
 
 /* ================= FULLSCREEN LYRICS & HOVER NAV ================= */
 
+/* In fullscreen the player bar is out of the way, so the picture of the
+   video is the whole screen. It comes back when the cursor goes to the
+   bottom.
+
+   The rules of YouTube Music for this bar are more specific than anything
+   that can be written here, so they have to be overridden on purpose. */
 body.ytm-fs-active-mode ytmusic-player-bar,
 body.ytm-fs-active-mode #player-bar-background {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.28s ease, transform 0.28s ease;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translate3d(0, 100%, 0) !important;
+  transition: opacity 0.28s ease, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 body.ytm-fs-active-mode.ytm-fs-bottom-hover ytmusic-player-bar,
 body.ytm-fs-active-mode.ytm-fs-bottom-hover #player-bar-background {
-  opacity: 1;
-  pointer-events: auto;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  transform: translate3d(0, 0, 0) !important;
 }
 
 #ytm-fs-lyrics-overlay {
@@ -519,15 +535,25 @@ body.ytm-fs-active-mode.ytm-fs-bottom-hover #player-bar-background {
   background: rgba(255, 255, 255, 0.28);
 }
 
+/* The lyrics sit low in the picture. The player bar of YouTube Music is
+   72px tall, so when the bar is hidden the lyrics take the place the bar
+   would have taken: they sit at the bottom of the window. When the bar
+   comes up, the lyrics step aside and sit just above it, so the bar never
+   covers them. */
 .ytm-fs-stage {
-  margin-bottom: clamp(76px, 11vh, 112px);
+  margin-bottom: 16px;
   padding: 0 clamp(20px, 8vw, 140px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease, margin-bottom 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* The player bar is 72px tall, so the lyrics clear it by a little. */
+body.ytm-fs-active-mode.ytm-fs-bottom-hover .ytm-fs-stage {
+  margin-bottom: 84px;
 }
 
 .ytm-fs-stage.is-collapsed {
@@ -574,8 +600,7 @@ body.ytm-fs-active-mode.ytm-fs-bottom-hover #player-bar-background {
     margin 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.ytm-fs-line.is-fs-hidden,
-.ytm-fs-line.is-fs-next {
+.ytm-fs-line.is-fs-hidden {
   max-height: 0;
   padding: 0;
   margin: 0;
@@ -584,10 +609,21 @@ body.ytm-fs-active-mode.ytm-fs-bottom-hover #player-bar-background {
   pointer-events: none;
 }
 
+/* The line before and the line after the highlight are the same size. The
+   highlight is the big one, the other two are the quiet ones around it. */
+.ytm-fs-line.is-fs-prev,
+.ytm-fs-line.is-fs-next {
+  opacity: 0.55;
+  transform: none;
+  margin: 0;
+}
+
 .ytm-fs-line.is-fs-prev {
-  margin-bottom: -4px;
-  opacity: 0.45;
-  transform: translateY(2px) scale(0.95);
+  margin-bottom: 2px;
+}
+
+.ytm-fs-line.is-fs-next {
+  margin-top: 2px;
 }
 
 .ytm-fs-line:hover {
@@ -627,4 +663,344 @@ body.ytm-fs-active-mode.ytm-fs-bottom-hover #player-bar-background {
   z-index: 2147482999;
   pointer-events: none;
   background: transparent;
+}
+/* ================= AMBIENT LIGHT ================= */
+/* One light for the whole tab of YouTube Music. It covers the entire window,
+   so the top bar, the sidebar, the player and the player bar all sit on the
+   same colours and the light runs through the page without a seam.
+
+   The parts of YouTube Music that paint a background of their own are turned
+   see-through further down, so the light shows through them.
+
+   Two stacks of colour are kept, and a change of track crossfades between
+   them, so the light never blinks. */
+#ytm-dynamic-ambient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+#ytm-dynamic-ambient-bg.is-active {
+  opacity: 1;
+}
+/* Outside the player the light is off. The chrome keeps its own background
+   there, and the page keeps its own colour, so the light would not be seen
+   anyway. */
+body.ytm-ambient-on:not(.ytm-player-mode) #ytm-dynamic-ambient-bg {
+  opacity: 0;
+}
+.ytm-ambient-stack {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 1400ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.ytm-ambient-stack.is-front {
+  opacity: 1;
+}
+/* The blurred cover art is the base of the light. It is painted with the
+   same picture that was sampled, so the colours always match the art. */
+.ytm-ambient-blur {
+  position: absolute;
+  inset: -12%;
+  background-image: var(--ytm-ambient-cover, none);
+  background-size: cover;
+  background-position: center;
+  filter: blur(80px) saturate(160%) brightness(0.85);
+  transform: scale(1.15);
+  opacity: 0;
+  transition: opacity 1400ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* The gradients carry the light. They are painted over the blurred art, so
+   the picture stays readable underneath them. */
+.ytm-ambient-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0;
+  transition: opacity 1400ms cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 1400ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.ytm-ambient-glow-a {
+  top: -18%;
+  right: -12%;
+  width: 74%;
+  height: 62%;
+  background: radial-gradient(
+    circle at center,
+    var(--ytm-ambient-bright, rgba(255, 255, 255, 0.16)) 0%,
+    rgba(0, 0, 0, 0) 70%
+  );
+}
+.ytm-ambient-glow-b {
+  bottom: -22%;
+  left: -16%;
+  width: 78%;
+  height: 68%;
+  background: radial-gradient(
+    circle at center,
+    var(--ytm-ambient-dark, rgba(0, 0, 0, 0.5)) 0%,
+    rgba(0, 0, 0, 0) 72%
+  );
+}
+/* The glow that sits behind the cover art, so the picture looks lit from
+   the side instead of pasted on the background. */
+.ytm-ambient-glow-c {
+  top: 24%;
+  left: 14%;
+  width: 46%;
+  height: 46%;
+  background: radial-gradient(
+    circle at center,
+    var(--ytm-ambient-bright, rgba(255, 255, 255, 0.1)) 0%,
+    rgba(0, 0, 0, 0) 68%
+  );
+}
+/* The lyrics are white, so the light is held down where they sit. Without
+   this a bright cover washes them out. The top and the bottom are held down
+   as well, so the logo and the buttons stay readable.
+
+   The falloff of the top and the bottom is long and soft on purpose. A short
+   one ends with a visible line, and that line is where the eye sees the
+   ambient as two pieces instead of one. */
+.ytm-ambient-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.12) 9%, rgba(0, 0, 0, 0) 26%),
+    linear-gradient(0deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.1) 9%, rgba(0, 0, 0, 0) 24%),
+    radial-gradient(
+      110% 90% at 76% 45%,
+      rgba(0, 0, 0, 0.55) 0%,
+      rgba(0, 0, 0, 0.26) 46%,
+      rgba(0, 0, 0, 0.04) 78%,
+      rgba(0, 0, 0, 0) 100%
+    ),
+    linear-gradient(90deg, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.22) 100%);
+  opacity: 0;
+  transition: opacity 1400ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* The colours are only painted once they are known, so the light never
+   shows up with the colours of the previous track. The light stays quiet:
+   it is a hint of the cover art behind the player, not a spotlight. */
+.ytm-ambient-stack.is-front .ytm-ambient-glow {
+  opacity: 0.82;
+}
+.ytm-ambient-stack.is-front .ytm-ambient-blur {
+  opacity: 0.72;
+}
+.ytm-ambient-stack.is-front .ytm-ambient-scrim {
+  opacity: 1;
+}
+/* The picture of a music video is painted into a canvas and blurred, so the
+   background of the player follows the video as it plays. */
+.ytm-ambient-video {
+  position: absolute;
+  inset: -8%;
+  z-index: 0;
+  width: 116%;
+  height: 116%;
+  filter: blur(64px) saturate(150%) brightness(0.8);
+  transform: scale(1.1);
+  opacity: 0;
+  transition: opacity 900ms ease;
+  pointer-events: none;
+}
+#ytm-dynamic-ambient-bg.is-video .ytm-ambient-video {
+  opacity: 0.55;
+  transition: opacity 200ms ease;
+}
+/* With a video the light is the picture itself, so nothing may fade. The
+   fade of a second and a half is what made the light trail the video. */
+#ytm-dynamic-ambient-bg.is-video .ytm-ambient-glow,
+#ytm-dynamic-ambient-bg.is-video .ytm-ambient-scrim,
+#ytm-dynamic-ambient-bg.is-video .ytm-ambient-blur {
+  transition: opacity 200ms ease, background-color 200ms ease;
+}
+/* The stack of a video is the same one for as long as the video plays, so
+   it only fades once. A slow fade would make the light arrive late. */
+#ytm-dynamic-ambient-bg.is-video .ytm-ambient-stack {
+  transition: opacity 200ms ease;
+}
+/* With a video the blurred cover art would sit on top of the picture of the
+   video, so it is left out. */
+.ytm-ambient-stack.is-video .ytm-ambient-blur {
+  opacity: 0;
+}
+
+/* The chrome of YouTube Music paints a background of its own, which would
+   hide the light. Those backgrounds are turned see-through while the light is
+   on, so the light runs through the whole tab without a seam. The page itself
+   is turned see-through as well, because it would otherwise cover the light
+   from underneath.
+
+   This only happens in the player. On the browse page the light is a quiet
+   hint behind the page, and the chrome keeps its own background, so the
+   tiles and the lists stay readable. */
+html {
+  background-color: #030303;
+}
+body.ytm-ambient-on.ytm-player-mode {
+  background-color: transparent !important;
+}
+body.ytm-ambient-on.ytm-player-mode ytmusic-app,
+body.ytm-ambient-on.ytm-player-mode ytmusic-app-layout,
+body.ytm-ambient-on.ytm-player-mode ytmusic-player-page,
+body.ytm-ambient-on.ytm-player-mode #nav-bar-background,
+body.ytm-ambient-on.ytm-player-mode #player-bar-background,
+body.ytm-ambient-on.ytm-player-mode ytmusic-player-bar,
+body.ytm-ambient-on.ytm-player-mode ytmusic-app #guide-wrapper,
+body.ytm-ambient-on.ytm-player-mode #mini-guide-background {
+  background-color: transparent !important;
+}
+/* The bars are not blurred on their own. A blur of its own ends with a hard
+   edge at the border of the bar, and that edge is exactly where the eye
+   looks for a seam. The light underneath is blurred over the whole window,
+   so the bars sit on it without a line of their own. */
+body.ytm-ambient-on.ytm-player-mode ytmusic-app #guide-wrapper,
+body.ytm-ambient-on.ytm-player-mode #nav-bar-background,
+body.ytm-ambient-on.ytm-player-mode #player-bar-background {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* The light is behind the page, so the page needs a colour of its own for
+   the parts that are not lit. */
+#ytm-dynamic-ambient-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #030303;
+}
+/* The ambient light is switched off. The chrome of YouTube Music brings its
+   own background back, so the page looks the way it looks without the
+   extension. */
+body.ytm-ambient-off #ytm-dynamic-ambient-bg {
+  display: none !important;
+}
+
+/* ================= THE CHROME OF THE TAB ================= */
+/* The sidebar stays the way YouTube Music draws it: the same width, the same
+   entries, the same drawer. The only thing the extension does is take the
+   background away, so the light of the track runs through it.
+
+   The player bar is not put away. A tab of YouTube Music without a player
+   bar looks broken, and the bar is where the picture of the track is, so the
+   bar is what the light is built around.
+
+   The settings page can hide either of them. Then the page uses the room. */
+
+/* The sidebar is gone. The width of the guide is the offset of the whole
+   page, so it goes to zero and everything moves to the left. The nav bar
+   keeps its own width, otherwise the search box is drawn over the logo. */
+body.ytm-hide-sidebar ytmusic-app {
+  --ytmusic-guide-width: 0px !important;
+}
+body.ytm-hide-sidebar ytmusic-app-layout > tp-yt-app-drawer[slot="guide"],
+body.ytm-hide-sidebar #mini-guide,
+body.ytm-hide-sidebar #mini-guide-background {
+  display: none !important;
+}
+body.ytm-hide-sidebar ytmusic-nav-bar {
+  --ytmusic-guide-width: 72px;
+}
+/* The player bar is gone. The rules of YouTube Music are more specific than
+   anything written here, so the bar needs the important flag. */
+body.ytm-hide-player-bar ytmusic-player-bar,
+body.ytm-hide-player-bar #player-bar-background {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translate3d(0, 100%, 0) !important;
+}
+/* The player page reaches to the bottom of the window, because the bar that
+   held it back is gone. */
+body.ytm-hide-player-bar ytmusic-player-page {
+  inset: 64px 0 0 0 !important;
+  height: auto !important;
+}
+
+/* ================= THE SIDEBAR, IN THE STYLE OF YOUTUBE MUSIC ================= */
+/* The sidebar is part of the light, not a panel on top of it. So it has no
+   background of its own and no line at its edge: a line there cuts the light
+   in two, and the eye reads it as two pieces instead of one.
+
+   The light is the only background. What is left is the spacing and the
+   weight of the text, which is what carries the look of YouTube Music
+   anyway. */
+body.ytm-player-mode ytmusic-app #guide-wrapper {
+  border-right: 0 !important;
+  background-color: transparent !important;
+}
+body.ytm-player-mode ytmusic-app #guide-wrapper #guide-content,
+body.ytm-player-mode ytmusic-app #guide-wrapper #sections,
+body.ytm-player-mode ytmusic-app #guide-wrapper ytmusic-guide-renderer,
+body.ytm-player-mode ytmusic-app-layout > tp-yt-app-drawer[slot="guide"] {
+  background: transparent !important;
+}
+/* The narrow rail of YouTube Music is a guide of its own, and it brings a
+   background of its own too. */
+body.ytm-player-mode #mini-guide,
+body.ytm-player-mode #mini-guide #sections,
+body.ytm-player-mode #mini-guide ytmusic-guide-renderer,
+body.ytm-player-mode #mini-guide ytmusic-guide-section-renderer,
+body.ytm-player-mode #mini-guide-background {
+  background: transparent !important;
+}
+/* The shade of the drawer would dim the page while the light is on. */
+body.ytm-player-mode ytmusic-app-layout > tp-yt-app-drawer[slot="guide"] #scrim {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+/* The entries are the same shape as YouTube Music draws them: a rounded
+   block that lights up under the cursor. The block is a shade of its own, so
+   the light still runs through it. */
+body.ytm-player-mode ytmusic-app ytmusic-guide-entry-renderer #item {
+  border-radius: 8px;
+  transition: background-color 0.16s ease;
+}
+body.ytm-player-mode ytmusic-app ytmusic-guide-entry-renderer #item:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+body.ytm-player-mode ytmusic-app ytmusic-guide-entry-renderer[active] #item {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+/* The icon and the label are white on the light, so they need a shadow of
+   their own to stay readable on a bright cover. */
+body.ytm-player-mode ytmusic-app ytmusic-guide-entry-renderer .title,
+body.ytm-player-mode ytmusic-app ytmusic-guide-entry-renderer .guide-icon,
+body.ytm-player-mode ytmusic-app ytmusic-guide-signin-promo-renderer .descriptive-text,
+body.ytm-player-mode ytmusic-app ytmusic-guide-signin-promo-renderer .action-text {
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+}
+
+/* The player bar stays put. It turns more solid when the cursor comes near
+   it, so the controls are easy to find, and it fades back when the cursor
+   goes away.
+
+   The shade is a layer of its own and not the background of the bar, so the
+   background stays clear and the light runs through it. A transition on the
+   background would not work, because the bar would be half opaque while the
+   light is already behind it. */
+body.ytm-player-mode #player-bar-background::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.34);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+body.ytm-player-mode.ytm-bottom-hover #player-bar-background::after {
+  opacity: 1;
+}
+/* The controls of the bar are white on the light, so they need a shadow of
+   their own to stay readable on a bright cover. */
+body.ytm-player-mode ytmusic-player-bar .title,
+body.ytm-player-mode ytmusic-player-bar .byline,
+body.ytm-player-mode ytmusic-player-bar .content-info-wrapper {
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
 }

@@ -21,7 +21,6 @@ You spotted something, you fixed something, or you just want to help? Pull reque
 
 ```bash
 node --check content.js
-node --check background.js
 node --check tests/layout-check.js
 node --check tests/firefox-check.js
 node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
@@ -35,16 +34,9 @@ They need Chrome and Firefox installed. Without a browser they print `SKIP` and 
 
 ## Two browsers, one manifest
 
-The extension runs in Chrome and in Firefox from the same folder. The manifest declares the background script twice:
+The extension runs in Chrome and in Firefox from the same folder, and it has no background script. The content script asks the lyric source for the lyrics straight from the page - the source sends `access-control-allow-origin: *`, so nothing else is needed.
 
-```json
-"background": {
-  "service_worker": "background.js",
-  "scripts": ["background.js"]
-}
-```
-
-Chrome reads `service_worker` and ignores `scripts`. Firefox has no service worker in Manifest V3, so it reads `scripts` and ignores the other. Both keys are needed - removing either one breaks that browser.
+That is also the only way both browsers are happy. Chrome rejects `background.scripts` in Manifest V3 with "'background.scripts' requires manifest version of 2 or lower", and Firefox has no service worker in Manifest V3, so it rejects `background.service_worker` with "background.service_worker is currently disabled".
 
 If you touch `manifest.json`, check both browsers still load it.
 

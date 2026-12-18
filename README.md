@@ -17,9 +17,13 @@ This extension fixes that. It pulls synced lyrics from [LRCLIB](https://lrclib.n
 - **Timing that you control.** `-0.5s` and `+0.5s` nudge the lyrics per track, and the setting sticks for that song.
 - **Instrumental breaks marked.** Long gaps in the lyrics get a note instead of a frozen line.
 - **Duets that read properly.** When the singing changes hands, the lines shift left and right so you can tell the two voices apart.
-- **Fullscreen subtitles.** Just two lines: the one before, dimmed, and the current one, bright. Toggle it with the `Lirik: ON/OFF` pill.
+- **Fullscreen subtitles.** Three lines: the one before, dimmed, the current one, bright, and the one after, dimmed. The two quiet lines are the same size as each other. Toggle it with the `Lirik: ON/OFF` pill. In fullscreen the player bar gets out of the way, and the lyrics move up when it comes back so they never sit under it.
 - **The player bar gets out of the way** in fullscreen and comes back when you hover near the bottom.
+- **The background takes the colour of the cover art.** The whole tab of YouTube Music glows in the colours of the artwork of the song that is playing, the way Apple Music does it. The light runs through the top bar, the sidebar, the player and the player bar without a seam. For a music video the light follows the picture on the screen, blurred and soft, and it keeps up with it frame by frame. It fades from one song to the next instead of blinking.
+- **The sidebar is the one of YouTube Music, and it is part of the light.** It keeps the width, the entries and the drawer of YouTube Music, so nothing is missing and nothing is in the way. The only thing the extension does is take the background away, so the colour of the song runs through it without a break and without a line at its edge.
+- **The player bar stays.** It is where the picture of the track is, so it is what the light is built around. It turns more solid when the cursor comes near it, and it keeps its own background on the rest of the site.
 - **A proper answer when there are no lyrics.** Instead of an empty panel or a line stuck forever, you get "Lirik tidak tersedia untuk lagu ini." - in the tab and in fullscreen.
+- **A settings page.** Hide the sidebar, hide the bottom bar, or turn the ambient light off. The page also counts how many songs got synced lyrics and shows the last ten with the time. Nothing is added to the YouTube Music page itself. Click the icon of the extension to get the small version of it, so the tab of YouTube Music stays visible while you change things.
 
 ## Install it
 
@@ -32,11 +36,11 @@ This extension fixes that. It pulls synced lyrics from [LRCLIB](https://lrclib.n
 5. **Load unpacked**, pick the folder you unzipped.
 6. Go to <https://music.youtube.com> and play something.
 
-The zip holds `manifest.json`, `background.js`, `content.js` and `styles.css`. Nothing else is needed at runtime.
+The zip holds `manifest.json`, `content.js`, `styles.css`, the small settings window (`popup.html`, `popup.css`) and the wide settings page (`options.html`, `options.js`, `options.css`). Nothing else is needed at runtime.
 
 ### Firefox
 
-Firefox runs Manifest V3 without service workers, so it needs the background script declared the Firefox way. The manifest already does both, so the same folder works.
+Same folder, same steps - just point **Load Temporary Add-on** at `manifest.json`. The extension has no background script, so there is nothing that works in one browser and not the other.
 
 1. Download the `.zip` from the [latest release](https://github.com/DRKGTR36/YT-Music-Lyrics/releases/latest).
 2. Unzip it.
@@ -44,7 +48,7 @@ Firefox runs Manifest V3 without service workers, so it needs the background scr
 4. **Load Temporary Add-on** and pick `manifest.json` in the folder you unzipped.
 5. Go to <https://music.youtube.com> and play something.
 
-> The temporary add-on goes away when Firefox closes. For a permanent install you need a signed `.xpi` - that is a Mozilla requirement, not a limitation of this extension. Build the `.xpi` by zipping the same four files and signing it through [addons.mozilla.org](https://addons.mozilla.org).
+> The temporary add-on goes away when Firefox closes. For a permanent install you need a signed `.xpi` - that is a Mozilla requirement, not a limitation of this extension. Build the `.xpi` by zipping the same files and signing it through [addons.mozilla.org](https://addons.mozilla.org).
 
 ### Chrome Web Store
 
@@ -60,6 +64,9 @@ Not up yet. The release zip works right now if you do not want to wait.
 | Fix the timing | `-0.5s` / `+0.5s` below the lyrics. Click the number to reset |
 | Toggle fullscreen lyrics | The `Lirik: ON/OFF` pill in the corner |
 | Browse on your own | Scroll the lyrics. Auto-follow pauses for four seconds so you can read ahead |
+| Hide the sidebar or the bottom bar | The small window from the icon of the extension. The **Options** entry of the extension menu opens the wide page with the same switches |
+| Turn the ambient light off | The same settings page, **Efek ambience** |
+| See how many songs got synced lyrics | The same settings page, **Statistik**. It counts the songs and shows the last ten with the time |
 
 ## Working on it
 
@@ -68,9 +75,13 @@ Plain JavaScript. No build step, no dependencies, no framework.
 ```text
 YT-Music-Lyrics/
 ├── manifest.json         # Works in Chrome and Firefox
-├── background.js         # Background worker: asks LRCLIB for lyrics
 ├── content.js            # The extension: parsing, syncing, panel, fullscreen
 ├── styles.css            # Panel, overlay, transitions
+├── popup.html            # The small settings window of the icon
+├── popup.css
+├── options.html          # The wide settings page
+├── options.js            # Reads and writes the settings
+├── options.css
 └── tests/
     ├── layout-check.js   # Checks the panel renders the way it should
     └── firefox-check.js  # Installs into Firefox and checks it works
@@ -82,7 +93,7 @@ Load the folder unpacked and hit reload in `chrome://extensions` after every cha
 
 ```bash
 node --check content.js
-node --check background.js
+node --check options.js
 node --check tests/layout-check.js
 node --check tests/firefox-check.js
 node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"

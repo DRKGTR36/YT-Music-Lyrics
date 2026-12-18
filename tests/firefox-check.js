@@ -202,39 +202,29 @@ function check(name, cond, detail) {
   const profileDir = path.join(workDir, "profile");
   fs.mkdirSync(profileDir, { recursive: true });
 
-  // Firefox has no service worker in MV3. The manifest declares a background
-  // script as well, which Firefox uses and Chrome ignores.
   const extDir = path.join(workDir, "extension");
   fs.mkdirSync(extDir, { recursive: true });
-  for (const file of ["manifest.json", "background.js", "content.js", "styles.css"]) {
+  for (const file of ["manifest.json", "content.js", "styles.css"]) {
     fs.copyFileSync(path.join(EXT_DIR, file), path.join(extDir, file));
   }
 
-  // The background script counts the requests it makes. Without this it is
-  // impossible to tell a working lookup from a lookup in a loop.
-  const realBackground = fs.readFileSync(path.join(EXT_DIR, "background.js"), "utf8");
-  fs.writeFileSync(
-    path.join(extDir, "background.js"),
-    `let requestCount = 0;
-${realBackground.replace(
-  "chrome.runtime.onMessage.addListener",
-  `chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message && message.type === "FETCH_LRCLIB_SEARCH") {
-    requestCount++;
-    chrome.storage.local.set({ requestCount });
-  }
-});
-chrome.runtime.onMessage.addListener`
-)}`
-  );
-
-  // The content script publishes the counter into the page, where the test can
-  // read it.
+  // The extension has no background script, so the request count is kept in
+  // the content script. Without it, it is impossible to tell a working lookup
+  // from a lookup in a loop.
   const realContent = fs.readFileSync(path.join(EXT_DIR, "content.js"), "utf8");
   fs.writeFileSync(
     path.join(extDir, "content.js"),
-    realContent +
+    realContent.replace(
+      "async function fetchLrclibCandidates(cleanTitle, cleanArtist) {",
+      `var requestCount = 0;
+async function fetchLrclibCandidates(cleanTitle, cleanArtist) {
+  requestCount++;
+  try {
+    chrome.storage.local.set({ requestCount: requestCount });
+  } catch (e) {}`
+    ) +
       `
+// The count is published into the page, where the test can read it.
 (function(){
   function publish(){
     try {

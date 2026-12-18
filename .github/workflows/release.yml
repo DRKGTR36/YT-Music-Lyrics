@@ -18,7 +18,7 @@ jobs:
       - name: Check the extension
         run: |
           node --check content.js
-          node --check background.js
+          node --check options.js
           node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
 
       - name: Check the lyric panel layout
@@ -28,7 +28,9 @@ jobs:
         run: |
           mkdir -p dist
           zip -j dist/ytm-dual-column-lyrics.zip \
-            manifest.json background.js content.js styles.css README.md LICENSE
+            manifest.json content.js styles.css \
+            popup.html popup.css options.html options.js options.css \
+            README.md LICENSE
 
       - name: Publish the release
         env:

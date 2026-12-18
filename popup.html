@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>YTM Dual Column Lyrics</title>
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<main>
+  <section>
+    <label class="row" for="opt-hide-sidebar">
+      <span class="text">
+        <strong>Sembunyikan sidebar</strong>
+        <small>Kolom ikon di tepi kiri hilang.</small>
+      </span>
+      <input type="checkbox" id="opt-hide-sidebar">
+    </label>
+
+    <label class="row" for="opt-hide-player-bar">
+      <span class="text">
+        <strong>Sembunyikan bottom nav</strong>
+        <small>Player bar di bawah hilang.</small>
+      </span>
+      <input type="checkbox" id="opt-hide-player-bar">
+    </label>
+
+    <label class="row" for="opt-ambient">
+      <span class="text">
+        <strong>Efek ambience</strong>
+        <small>Lampu warna di belakang halaman.</small>
+      </span>
+      <input type="checkbox" id="opt-ambient">
+    </label>
+  </section>
+
+  <section>
+    <h2>Statistik</h2>
+
+    <div class="stats">
+      <div class="stat">
+        <span class="num" id="stat-count">0</span>
+        <span class="label">lagu tersinkron</span>
+      </div>
+      <div class="stat">
+        <span class="num" id="stat-last">Belum ada</span>
+        <span class="label">terakhir</span>
+      </div>
+    </div>
+
+    <ul class="list" id="stat-list">
+      <li class="empty">Belum ada lagu yang tercatat.</li>
+    </ul>
+
+    <button type="button" id="btn-reset-stats">Hapus statistik</button>
+  </section>
+</main>
+<script src="options.js"></script>
+</body>
+</html>

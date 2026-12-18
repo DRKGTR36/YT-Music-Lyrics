@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>YTM Dual Column Lyrics - Pengaturan</title>
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>YTM Dual Column Lyrics</h1>
+    <p class="lede">Lirik tersinkron untuk YouTube Music. Pengaturan di sini berlaku untuk semua tab YouTube Music yang terbuka.</p>
+  </header>
+
+  <section>
+    <h2>Tampilan</h2>
+
+    <label class="row" for="opt-hide-sidebar">
+      <span class="text">
+        <strong>Sembunyikan sidebar</strong>
+        <small>Kolom ikon di tepi kiri hilang, dan halaman memakai ruangnya.</small>
+      </span>
+      <input type="checkbox" id="opt-hide-sidebar">
+    </label>
+
+    <label class="row" for="opt-hide-player-bar">
+      <span class="text">
+        <strong>Sembunyikan bottom nav</strong>
+        <small>Player bar di bawah hilang, dan lirik memakai ruangnya.</small>
+      </span>
+      <input type="checkbox" id="opt-hide-player-bar">
+    </label>
+
+    <label class="row" for="opt-ambient">
+      <span class="text">
+        <strong>Efek ambience</strong>
+        <small>Lampu warna di belakang halaman, mengikuti cover art atau video yang sedang diputar.</small>
+      </span>
+      <input type="checkbox" id="opt-ambient">
+    </label>
+  </section>
+
+  <section>
+    <h2>Statistik</h2>
+
+    <div class="stats">
+      <div class="stat">
+        <span class="num" id="stat-count">0</span>
+        <span class="label">lagu dengan lirik tersinkron</span>
+      </div>
+      <div class="stat">
+        <span class="num" id="stat-last">Belum ada</span>
+        <span class="label">terakhir disinkron</span>
+      </div>
+    </div>
+
+    <p class="note">Lagu dicatat saat lirik tersinkronnya ditemukan, jadi hitungannya bertambah sendiri selama kamu mendengarkan.</p>
+
+    <h3>10 terakhir</h3>
+    <ul class="list" id="stat-list">
+      <li class="empty">Belum ada lagu yang tercatat.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <button type="button" id="btn-reset-stats">Hapus statistik</button>
+  </footer>
+</main>
+<script src="options.js"></script>
+</body>
+</html>
